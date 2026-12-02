@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:simple_barcode_scanner/simple_barcode_scanner.dart';
+import 'scanner_screen.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../helpers/product_helpers.dart';
 import 'dart:async';
@@ -153,21 +153,12 @@ void _onSearchChanged(String query) {
       });
     }
   }
-
-  Future<void> _scanBarcode() async {
+  
+Future<void> _scanBarcode() async {
     String? res = await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => Scaffold(
-          appBar: AppBar(
-            title: const Text('Zeskanuj kod'),
-            leading: IconButton(
-              icon: const Icon(Icons.close),
-              onPressed: () => Navigator.pop(context, '-1'),
-            ),
-          ),
-          body: const SimpleBarcodeScannerPage(),
-        ),
+        builder: (context) => const ScannerScreen(),
       ),
     );
 
@@ -191,6 +182,7 @@ void _onSearchChanged(String query) {
       }
     }
   }
+
 
   Future<void> _saveProduct() async {
     final nazwa = _nameController.text.trim();
