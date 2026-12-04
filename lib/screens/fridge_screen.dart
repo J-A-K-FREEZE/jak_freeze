@@ -139,20 +139,30 @@ class FridgeScreen extends StatelessWidget {
 
             final allDocs = List<QueryDocumentSnapshot>.from(snapshot.data?.docs ?? []);
 
-            final nabial = allDocs.where((d) {
-              final typ = ((d.data() as Map<String, dynamic>)['typ'] ?? '').toString().toLowerCase();
-              return typ == 'nabiał';
-            }).toList();
+            final categories = [
+              'Nabiał',
+              'Warzywa',
+              'Owoce',
+              'Mięso i ryby',
+              'Pieczywo',
+              'Napoje',
+              'Inne',
+            ];
 
-            final warzywa = allDocs.where((d) {
-              final typ = ((d.data() as Map<String, dynamic>)['typ'] ?? '').toString().toLowerCase();
-              return typ == 'warzywa';
-            }).toList();
-
-            final inne = allDocs.where((d) {
-              final typ = ((d.data() as Map<String, dynamic>)['typ'] ?? '').toString().toLowerCase();
-              return typ != 'nabiał' && typ != 'warzywa';
-            }).toList();
+            List<QueryDocumentSnapshot> docsForCategory(String cat) {
+              return allDocs.where((d) {
+                final typ = ((d.data() as Map<String, dynamic>)['typ'] ?? '')
+                    .toString()
+                    .toLowerCase();
+                if (cat == 'Inne') {
+                  final known = categories
+                      .where((c) => c != 'Inne')
+                      .map((c) => c.toLowerCase());
+                  return !known.contains(typ);
+                }
+                return typ == cat.toLowerCase();
+              }).toList();
+            }
 
             final withDates = allDocs.where((d) {
               final ts = (d.data() as Map<String, dynamic>)['data_waznosci'];
@@ -307,9 +317,13 @@ class FridgeScreen extends StatelessWidget {
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        _buildShelf(context, 'NABIAŁ', nabial),
-                                        _buildShelf(context, 'WARZYWA', warzywa),
-                                        _buildShelf(context, 'JESZCZE COŚ DOBREGO', inne),
+                                        ...categories.map(
+                                          (cat) => _buildShelf(
+                                            context,
+                                            cat.toUpperCase(),
+                                            docsForCategory(cat),
+                                          ),
+                                        ),
                                         const SizedBox(height: 6),
                                         Container(
                                           width: double.infinity,
