@@ -31,39 +31,90 @@ Future fetchProductFromApi(String barcode) async {
 
 // --- 2. MAPOWANIE PRODUKTU NA EMOJI ---
 String getEmojiForProduct(List<dynamic>? categoriesTags, String? productName) {
-  final tags = (categoriesTags ?? []).join(' ').toLowerCase();
   final name = (productName ?? '').toLowerCase();
-  final text = '$tags $name';
+  final tags = (categoriesTags ?? []).join(' ').toLowerCase();
 
-  if (text.contains('cheese') || text.contains('ser') || text.contains('mozzarella') || text.contains('twaróg') || text.contains('feta')) return '🧀';
-  if (text.contains('butter') || text.contains('masło') || text.contains('margaryn')) return '🧈';
-  if (text.contains('egg') || text.contains('jaj')) return '🥚';
-  if (text.contains('milk') || text.contains('mlek') || text.contains('yogurt') || text.contains('jogur') || text.contains('kefir') || text.contains('śmietan')) return '🥛';
+  // 1. Najpierw szukamy po samej nazwie produktu (najdokładniejsze)
+  final fromName = _matchEmoji(name);
+  if (fromName != null) return fromName;
 
-  if (text.contains('chicken') || text.contains('poultry') || text.contains('kurczak') || text.contains('indyk')) return '🍗';
-  if (text.contains('fish') || text.contains('salmon') || text.contains('tuna') || text.contains('ryb') || text.contains('łosoś')) return '🐟';
-  if (text.contains('meat') || text.contains('ham') || text.contains('sausage') || text.contains('mięs') || text.contains('szynk') || text.contains('kiełbas') || text.contains('parówk') || text.contains('boczek')) return '🥩';
-
-  if (text.contains('tomato') || text.contains('pomidor')) return '🍅';
-  if (text.contains('carrot') || text.contains('marchew')) return '🥕';
-  if (text.contains('potato') || text.contains('ziemniak')) return '🥔';
-  if (text.contains('apple') || text.contains('jabłk')) return '🍎';
-  if (text.contains('banana') || text.contains('banan')) return '🍌';
-  if (text.contains('broccoli') || text.contains('brokuł') || text.contains('vegetable') || text.contains('salad') || text.contains('warzyw') || text.contains('sałat')) return '🥦';
-  if (text.contains('fruit') || text.contains('owoc')) return '🍓';
-
-  if (text.contains('bread') || text.contains('bakery') || text.contains('chleb') || text.contains('bułk')) return '🍞';
-  if (text.contains('pasta') || text.contains('makaron')) return '🍝';
-  if (text.contains('rice') || text.contains('ryż')) return '🍚';
-
-  if (text.contains('water') || text.contains('woda')) return '💧';
-  if (text.contains('juice') || text.contains('sok')) return '🧃';
-  if (text.contains('beverage') || text.contains('soda') || text.contains('napój')) return '🥤';
-
-  if (text.contains('chocolate') || text.contains('czekolad')) return '🍫';
-  if (text.contains('sweet') || text.contains('candy') || text.contains('słodycz') || text.contains('ciastk') || text.contains('lody')) return '🍬';
+  // 2. Jeśli nazwa nic nie podpowiedziała, sprawdzamy tagi z Open Food Facts
+  final fromTags = _matchEmoji(tags);
+  if (fromTags != null) return fromTags;
 
   return '🛒';
+}
+
+String? _matchEmoji(String text) {
+  if (text.isEmpty) return null;
+
+  // Pomocnicza funkcja dla krótkich słów (żeby "ser" nie łapało "deser" ani "desserts")
+  bool hasWordStart(String prefix) {
+    return RegExp('(^|[^a-ząćęłńóśźż])$prefix').hasMatch(text);
+  }
+
+  // NABIAŁ I JAJKA (mleko/jogurt przed serem, a "ser" bezpiecznie od początku słowa)
+  if (text.contains('butter') || text.contains('masł') || text.contains('margaryn')) return '🧈';
+  if (text.contains('egg') || text.contains('jaj')) return '🥚';
+  if (text.contains('yogurt') || text.contains('jogur') || text.contains('serek') || text.contains('skyr')) return '🥣';
+  if (text.contains('kefir') || text.contains('maślank') || text.contains('śmietan') || text.contains('milk') || text.contains('mlek')) return '🥛';
+  if (text.contains('cheese') || text.contains('mozzarella') || text.contains('twaróg') || text.contains('twarog') || text.contains('feta') || text.contains('gouda') || text.contains('cheddar') || text.contains('parmezan') || hasWordStart('ser')) return '🧀';
+
+  // MIĘSO I RYBY
+  if (text.contains('chicken') || text.contains('poultry') || text.contains('kurczak') || text.contains('indyk') || text.contains('drób')) return '🍗';
+  if (text.contains('fish') || text.contains('salmon') || text.contains('tuna') || text.contains('ryb') || text.contains('łosoś') || text.contains('tuńczyk') || text.contains('śledź')) return '🐟';
+  if (text.contains('bacon') || text.contains('boczek')) return '🥓';
+  if (text.contains('meat') || text.contains('ham') || text.contains('sausage') || text.contains('mięs') || text.contains('szynk') || text.contains('kiełbas') || text.contains('parówk') || text.contains('wołowin') || text.contains('wieprzowin')) return '🥩';
+
+  // WARZYWA
+  if (text.contains('tomato') || text.contains('pomidor')) return '🍅';
+  if (text.contains('cucumber') || text.contains('ogór')) return '🥒';
+  if (text.contains('pepper') || text.contains('papryk')) return '🫑';
+  if (text.contains('carrot') || text.contains('marchew')) return '🥕';
+  if (text.contains('potato') || text.contains('ziemniak')) return '🥔';
+  if (text.contains('onion') || text.contains('cebul')) return '🧅';
+  if (text.contains('garlic') || text.contains('czosn')) return '🧄';
+  if (text.contains('corn') || text.contains('kukurydz')) return '🌽';
+  if (text.contains('mushroom') || text.contains('pieczark') || text.contains('grzyb')) return '🍄';
+  if (text.contains('avocado') || text.contains('awokado')) return '🥑';
+  if (text.contains('lettuce') || text.contains('salad') || text.contains('sałat') || text.contains('szpinak') || text.contains('rukol')) return '🥬';
+  if (text.contains('broccoli') || text.contains('brokuł') || text.contains('vegetable') || text.contains('warzyw')) return '🥦';
+
+  // OWOCE
+  if (text.contains('apple') || text.contains('jabłk')) return '🍎';
+  if (text.contains('banana') || text.contains('banan')) return '🍌';
+  if (text.contains('strawberry') || text.contains('truskawk')) return '🍓';
+  if (text.contains('orange') || text.contains('pomarańcz') || text.contains('mandarynk')) return '🍊';
+  if (text.contains('lemon') || text.contains('cytryn')) return '🍋';
+  if (text.contains('grape') || text.contains('winogron')) return '🍇';
+  if (text.contains('pear') || text.contains('gruszk')) return '🍐';
+  if (text.contains('peach') || text.contains('brzoskwini')) return '🍑';
+  if (text.contains('blueberry') || text.contains('borówk') || text.contains('jagod')) return '🫐';
+  if (text.contains('fruit') || text.contains('owoc')) return '🍓';
+
+  // PIECZYWO I SYPKIE
+  if (text.contains('croissant') || text.contains('rogalik')) return '🥐';
+  if (text.contains('bread') || text.contains('bakery') || text.contains('chleb') || text.contains('bułk') || text.contains('pieczyw') || text.contains('bagietk')) return '🍞';
+  if (text.contains('pasta') || text.contains('makaron') || text.contains('spaghetti')) return '🍝';
+  if (text.contains('rice') || text.contains('ryż')) return '🍚';
+  if (text.contains('oat') || text.contains('owsian') || text.contains('płatk') || text.contains('mąk') || text.contains('flour')) return '🌾';
+  if (text.contains('nut') || text.contains('orzech') || text.contains('migdał')) return '🥜';
+
+  // NAPOJE
+  if (text.contains('coffee') || text.contains('kaw')) return '☕';
+  if (text.contains('tea') || text.contains('herbat')) return '🍵';
+  if (text.contains('water') || text.contains('wod')) return '💧';
+  if (text.contains('juice') || text.contains('sok')) return '🧃';
+  if (text.contains('beverage') || text.contains('soda') || text.contains('napój') || text.contains('cola')) return '🥤';
+
+  // SŁODYCZE I DODATKI
+  if (text.contains('honey') || text.contains('miód') || text.contains('miod')) return '🍯';
+  if (text.contains('chocolate') || text.contains('czekolad')) return '🍫';
+  if (text.contains('ice cream') || text.contains('lody')) return '🍨';
+  if (text.contains('cookie') || text.contains('ciastk') || text.contains('herbatnik')) return '🍪';
+  if (text.contains('sweet') || text.contains('candy') || text.contains('słodycz') || text.contains('deser')) return '🍬';
+
+  return null;
 }
 
 // --- 3. FORMATOWANIE DATY WAŻNOŚCI ---
