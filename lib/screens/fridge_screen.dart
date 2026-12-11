@@ -5,6 +5,7 @@ import 'add_product_page.dart';
 import 'expiring_screen.dart';
 import 'fridge_interior_screen.dart';
 import 'shopping_list_screen.dart';
+import 'recipes_screen.dart';
 
 class FridgeScreen extends StatelessWidget {
   const FridgeScreen({super.key});
@@ -431,8 +432,46 @@ class FridgeScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 12),
 
-                                  // Puste miejsce 1 (na Przepisy)
-                                  const SizedBox(height: 75),
+                                  // Półka 1: PRZEPISY
+                               InkWell(
+                                 onTap: () {
+                                   Navigator.push(
+                                     context,
+                                     MaterialPageRoute(
+                                       builder: (context) => const RecipesScreen(),
+                                     ),
+                                   );
+                                 },
+                                 child: const Padding(
+                                   padding: EdgeInsets.symmetric(vertical: 6),
+                                   child: Column(
+                                     crossAxisAlignment: CrossAxisAlignment.start,
+                                     children: [
+                                       Row(
+                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                         children: [
+                                           Icon(Icons.restaurant_menu, color: Color(0xFF9E4263), size: 22),
+                                           Icon(Icons.chevron_right, color: Color(0xFF9E4263), size: 18),
+                                         ],
+                                       ),
+                                       SizedBox(height: 8),
+                                       Text(
+                                         'Przepisy',
+                                         style: TextStyle(
+                                           fontSize: 14,
+                                           fontWeight: FontWeight.bold,
+                                           color: Color(0xFF3A262B),
+                                         ),
+                                       ),
+                                       SizedBox(height: 2),
+                                       Text(
+                                         'Z tego, co masz\nw lodówce',
+                                         style: TextStyle(fontSize: 11, color: Color(0xFF8A7278)),
+                                       ),
+                                     ],
+                                   ),
+                                 ),
+                               ),
                                   _buildDoorShelfDivider(),
                                   const SizedBox(height: 16),
 
