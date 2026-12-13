@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../helpers/allergen_helpers.dart';
 import '../widgets/weather_recipes_card.dart';
 import '../widgets/fortune_wheel_card.dart';
+import '../widgets/recipe_quiz_card.dart';
 
 class RecipesScreen extends StatefulWidget {
   const RecipesScreen({super.key});
@@ -804,6 +805,26 @@ class _RecipesScreenState extends State<RecipesScreen> {
                                   .toList(),
                               readyCount: readyToCook.length,
                               missingCount: missingOne.length,
+                            ),
+
+                            const SizedBox(height: 26),
+                            RecipeQuizCard(
+                              recipes: [...readyToCook, ...missingOne]
+                                  .map(
+                                    (item) => {
+                                      'nazwa': item.data['nazwa'],
+                                      'czas_min': item.data['czas_min'],
+                                      'smak': item.data['smak'],
+                                      'na_cieplo': item.data['na_cieplo'],
+                                      'bez_zakupow':
+                                          item.missingIngredients.isEmpty,
+                                      'krotki_termin':
+                                          item.soonestExpiryDays != null &&
+                                          item.soonestExpiryDays! <= 3,
+                                      'onTap': () => _showRecipeDetails(item),
+                                    },
+                                  )
+                                  .toList(),
                             ),
 
                             const SizedBox(height: 28),
