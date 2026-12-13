@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+
 import '../helpers/product_helpers.dart';
 import 'add_product_page.dart';
 import 'expiring_screen.dart';
 import 'fridge_interior_screen.dart';
 import 'shopping_list_screen.dart';
 import 'recipes_screen.dart';
+import 'storage_tips_screen.dart';
 
 class FridgeScreen extends StatelessWidget {
   const FridgeScreen({super.key});
@@ -135,10 +137,14 @@ class FridgeScreen extends StatelessWidget {
               return const Center(child: CircularProgressIndicator());
             }
             if (snapshot.hasError) {
-              return const Center(child: Text('Błąd pobierania danych z bazy.'));
+              return const Center(
+                child: Text('Błąd pobierania danych z bazy.'),
+              );
             }
 
-            final allDocs = List<QueryDocumentSnapshot>.from(snapshot.data?.docs ?? []);
+            final allDocs = List<QueryDocumentSnapshot>.from(
+              snapshot.data?.docs ?? [],
+            );
 
             final categories = [
               'Nabiał',
@@ -171,8 +177,12 @@ class FridgeScreen extends StatelessWidget {
             }).toList();
 
             withDates.sort((a, b) {
-              final tsA = (a.data() as Map<String, dynamic>)['data_waznosci'] as Timestamp;
-              final tsB = (b.data() as Map<String, dynamic>)['data_waznosci'] as Timestamp;
+              final tsA =
+                  (a.data() as Map<String, dynamic>)['data_waznosci']
+                      as Timestamp;
+              final tsB =
+                  (b.data() as Map<String, dynamic>)['data_waznosci']
+                      as Timestamp;
               return tsA.compareTo(tsB);
             });
 
@@ -191,7 +201,11 @@ class FridgeScreen extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              Icon(Icons.eco_outlined, color: Color(0xFF9E4263), size: 20),
+                              Icon(
+                                Icons.eco_outlined,
+                                color: Color(0xFF9E4263),
+                                size: 20,
+                              ),
                               SizedBox(width: 6),
                               Text(
                                 'J.A.K. Freeze',
@@ -261,7 +275,10 @@ class FridgeScreen extends StatelessWidget {
                 // --- GŁÓWNA LODÓWKA (WNĘTRZE + DRZWICZKI) ---
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -283,7 +300,8 @@ class FridgeScreen extends StatelessWidget {
                               children: [
                                 // Pasek temperatury u góry lodówki
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     const Text(
                                       'Świeżo i na miejscu',
@@ -294,7 +312,10 @@ class FridgeScreen extends StatelessWidget {
                                       ),
                                     ),
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 3,
+                                      ),
                                       decoration: BoxDecoration(
                                         color: Colors.white,
                                         borderRadius: BorderRadius.circular(10),
@@ -316,7 +337,8 @@ class FridgeScreen extends StatelessWidget {
                                 Expanded(
                                   child: SingleChildScrollView(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         ...categories.map(
                                           (cat) => _buildShelf(
@@ -331,22 +353,32 @@ class FridgeScreen extends StatelessWidget {
                                           padding: const EdgeInsets.all(10),
                                           decoration: BoxDecoration(
                                             color: const Color(0xFFF5E6E4),
-                                            borderRadius: BorderRadius.circular(14),
+                                            borderRadius: BorderRadius.circular(
+                                              14,
+                                            ),
                                           ),
                                           child: const Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
                                               Row(
                                                 children: [
-                                                  Icon(Icons.eco_outlined, size: 14, color: Color(0xFF3E6B48)),
+                                                  Icon(
+                                                    Icons.eco_outlined,
+                                                    size: 14,
+                                                    color: Color(0xFF3E6B48),
+                                                  ),
                                                   SizedBox(width: 4),
                                                   Expanded(
                                                     child: Text(
                                                       'Mniej marnowania',
                                                       style: TextStyle(
                                                         fontSize: 11,
-                                                        fontWeight: FontWeight.bold,
-                                                        color: Color(0xFF3A262B),
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        color: Color(
+                                                          0xFF3A262B,
+                                                        ),
                                                       ),
                                                     ),
                                                   ),
@@ -375,14 +407,19 @@ class FridgeScreen extends StatelessWidget {
                                     Navigator.push(
                                       context,
                                       MaterialPageRoute(
-                                        builder: (context) => const FridgeInteriorScreen(),
+                                        builder: (context) =>
+                                            const FridgeInteriorScreen(),
                                       ),
                                     );
                                   },
                                   child: const Padding(
-                                    padding: EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                                    padding: EdgeInsets.symmetric(
+                                      vertical: 4,
+                                      horizontal: 2,
+                                    ),
                                     child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
                                           'Zobacz wszystko',
@@ -392,7 +429,11 @@ class FridgeScreen extends StatelessWidget {
                                             color: Color(0xFF9E4263),
                                           ),
                                         ),
-                                        Icon(Icons.arrow_forward, size: 14, color: Color(0xFF9E4263)),
+                                        Icon(
+                                          Icons.arrow_forward,
+                                          size: 14,
+                                          color: Color(0xFF9E4263),
+                                        ),
                                       ],
                                     ),
                                   ),
@@ -433,97 +474,137 @@ class FridgeScreen extends StatelessWidget {
                                   const SizedBox(height: 12),
 
                                   // Półka 1: PRZEPISY
-                               InkWell(
-                                 onTap: () {
-                                   Navigator.push(
-                                     context,
-                                     MaterialPageRoute(
-                                       builder: (context) => const RecipesScreen(),
-                                     ),
-                                   );
-                                 },
-                                 child: const Padding(
-                                   padding: EdgeInsets.symmetric(vertical: 6),
-                                   child: Column(
-                                     crossAxisAlignment: CrossAxisAlignment.start,
-                                     children: [
-                                       Row(
-                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                         children: [
-                                           Icon(Icons.restaurant_menu, color: Color(0xFF9E4263), size: 22),
-                                           Icon(Icons.chevron_right, color: Color(0xFF9E4263), size: 18),
-                                         ],
-                                       ),
-                                       SizedBox(height: 8),
-                                       Text(
-                                         'Przepisy',
-                                         style: TextStyle(
-                                           fontSize: 14,
-                                           fontWeight: FontWeight.bold,
-                                           color: Color(0xFF3A262B),
-                                         ),
-                                       ),
-                                       SizedBox(height: 2),
-                                       Text(
-                                         'Z tego, co masz\nw lodówce',
-                                         style: TextStyle(fontSize: 11, color: Color(0xFF8A7278)),
-                                       ),
-                                     ],
-                                   ),
-                                 ),
-                               ),
+                                  InkWell(
+                                    onTap: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              const RecipesScreen(),
+                                        ),
+                                      );
+                                    },
+                                    child: const Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        vertical: 6,
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Icon(
+                                                Icons.restaurant_menu,
+                                                color: Color(0xFF9E4263),
+                                                size: 22,
+                                              ),
+                                              Icon(
+                                                Icons.chevron_right,
+                                                color: Color(0xFF9E4263),
+                                                size: 18,
+                                              ),
+                                            ],
+                                          ),
+                                          SizedBox(height: 8),
+                                          Text(
+                                            'Przepisy',
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.bold,
+                                              color: Color(0xFF3A262B),
+                                            ),
+                                          ),
+                                          SizedBox(height: 2),
+                                          Text(
+                                            'Z tego, co masz\nw lodówce',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: Color(0xFF8A7278),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
                                   _buildDoorShelfDivider(),
                                   const SizedBox(height: 16),
 
                                   // Puste miejsce 2 (na Listę zakupów)
                                   // Półka 2: LISTA ZAKUPÓW
-InkWell(
-  onTap: () {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const ShoppingListScreen(),
-      ),
-    );
-  },
-  child: const Padding(
-    padding: EdgeInsets.symmetric(vertical: 6),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Icon(Icons.shopping_basket_outlined, color: Color(0xFF9E4263), size: 22),
-            Icon(Icons.chevron_right, color: Color(0xFF9E4263), size: 18),
-          ],
-        ),
-        SizedBox(height: 8),
-        Text(
-          'Lista zakupów',
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF3A262B),
-          ),
-        ),
-        SizedBox(height: 2),
-        Text(
-          'Odhaczaj w sklepie',
-          style: TextStyle(fontSize: 11, color: Color(0xFF8A7278)),
-        ),
-      ],
-    ),
-  ),
-),
+                                  InkWell(
+                                    onTap: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              const ShoppingListScreen(),
+                                        ),
+                                      );
+                                    },
+                                    child: const Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        vertical: 6,
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Icon(
+                                                Icons.shopping_basket_outlined,
+                                                color: Color(0xFF9E4263),
+                                                size: 22,
+                                              ),
+                                              Icon(
+                                                Icons.chevron_right,
+                                                color: Color(0xFF9E4263),
+                                                size: 18,
+                                              ),
+                                            ],
+                                          ),
+                                          SizedBox(height: 8),
+                                          Text(
+                                            'Lista zakupów',
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.bold,
+                                              color: Color(0xFF3A262B),
+                                            ),
+                                          ),
+                                          SizedBox(height: 2),
+                                          Text(
+                                            'Odhaczaj w sklepie',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: Color(0xFF8A7278),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
 
                                   // Półka 3: KOŃCZY SIĘ WAŻNOŚĆ
                                   Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
-                                      const Icon(Icons.schedule, color: Color(0xFF9E4263), size: 22),
+                                      const Icon(
+                                        Icons.schedule,
+                                        color: Color(0xFF9E4263),
+                                        size: 22,
+                                      ),
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
                                         decoration: const BoxDecoration(
                                           color: Color(0xFF9E4263),
                                           shape: BoxShape.circle,
@@ -554,17 +635,25 @@ InkWell(
                                   if (top3Expiring.isEmpty)
                                     const Text(
                                       'Brak produktów z datą',
-                                      style: TextStyle(fontSize: 11, color: Color(0xFF8A7278)),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: Color(0xFF8A7278),
+                                      ),
                                     )
                                   else
                                     ...top3Expiring.map((doc) {
-                                      final data = doc.data() as Map<String, dynamic>;
+                                      final data =
+                                          doc.data() as Map<String, dynamic>;
                                       final nazwa = data['nazwa'] ?? '';
-                                      final ts = data['data_waznosci'] as Timestamp?;
+                                      final ts =
+                                          data['data_waznosci'] as Timestamp?;
                                       return Padding(
-                                        padding: const EdgeInsets.only(bottom: 6),
+                                        padding: const EdgeInsets.only(
+                                          bottom: 6,
+                                        ),
                                         child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
                                           children: [
                                             Expanded(
                                               child: Text(
@@ -598,14 +687,18 @@ InkWell(
                                       Navigator.push(
                                         context,
                                         MaterialPageRoute(
-                                          builder: (context) => const ExpiringScreen(),
+                                          builder: (context) =>
+                                              const ExpiringScreen(),
                                         ),
                                       );
                                     },
                                     child: const Padding(
-                                      padding: EdgeInsets.symmetric(vertical: 4),
+                                      padding: EdgeInsets.symmetric(
+                                        vertical: 4,
+                                      ),
                                       child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
                                         children: [
                                           Text(
                                             'Zobacz wszystkie',
@@ -615,12 +708,76 @@ InkWell(
                                               color: Color(0xFF9E4263),
                                             ),
                                           ),
-                                          Icon(Icons.arrow_forward, size: 13, color: Color(0xFF9E4263)),
+                                          Icon(
+                                            Icons.arrow_forward,
+                                            size: 13,
+                                            color: Color(0xFF9E4263),
+                                          ),
                                         ],
                                       ),
                                     ),
                                   ),
                                   const SizedBox(height: 4),
+                                  _buildDoorShelfDivider(),
+
+                                  const SizedBox(height: 16),
+
+                                  // Półka 4: PORADY
+                                  InkWell(
+                                    onTap: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) =>
+                                              const StorageTipsScreen(),
+                                        ),
+                                      );
+                                    },
+                                    child: const Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        vertical: 6,
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Icon(
+                                                Icons.lightbulb_outline,
+                                                color: Color(0xFF9E4263),
+                                                size: 22,
+                                              ),
+                                              Icon(
+                                                Icons.chevron_right,
+                                                color: Color(0xFF9E4263),
+                                                size: 18,
+                                              ),
+                                            ],
+                                          ),
+                                          SizedBox(height: 8),
+                                          Text(
+                                            'Porady',
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.bold,
+                                              color: Color(0xFF3A262B),
+                                            ),
+                                          ),
+                                          SizedBox(height: 2),
+                                          Text(
+                                            'Co do lodówki,\na co poza nią',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: Color(0xFF8A7278),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
                                   _buildDoorShelfDivider(),
                                 ],
                               ),
@@ -639,7 +796,10 @@ InkWell(
                     children: [
                       const Text(
                         'Dotknij produktu, aby zobaczyć szczegóły',
-                        style: TextStyle(fontSize: 11, color: Color(0xFF8A7278)),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF8A7278),
+                        ),
                       ),
                       const SizedBox(height: 8),
                       SizedBox(
@@ -658,21 +818,29 @@ InkWell(
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => const AddProductPage(title: 'Dodaj produkt'),
+                                builder: (context) => const AddProductPage(
+                                  title: 'Dodaj produkt',
+                                ),
                               ),
                             );
                           },
                           icon: const Icon(Icons.add, size: 20),
                           label: const Text(
                             'Dodaj produkt',
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
                       const SizedBox(height: 6),
                       const Text(
                         'Zeskanuj kod lub wpisz nazwę produktu',
-                        style: TextStyle(fontSize: 11, color: Color(0xFF9E7F87)),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF9E7F87),
+                        ),
                       ),
                     ],
                   ),
@@ -685,7 +853,11 @@ InkWell(
     );
   }
 
-  Widget _buildShelf(BuildContext context, String title, List<QueryDocumentSnapshot> docs) {
+  Widget _buildShelf(
+    BuildContext context,
+    String title,
+    List<QueryDocumentSnapshot> docs,
+  ) {
     final List<Widget> rows = [];
     for (int i = 0; i < docs.length; i += 2) {
       rows.add(
@@ -806,7 +978,9 @@ InkWell(
                 style: TextStyle(
                   fontSize: 9,
                   fontWeight: urgent ? FontWeight.w600 : FontWeight.normal,
-                  color: urgent ? const Color(0xFFB85D3B) : const Color(0xFF8A7278),
+                  color: urgent
+                      ? const Color(0xFFB85D3B)
+                      : const Color(0xFF8A7278),
                 ),
               ),
             ],
