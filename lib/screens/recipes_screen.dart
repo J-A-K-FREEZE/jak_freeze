@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../helpers/allergen_helpers.dart';
+import '../widgets/weather_recipes_card.dart';
 
 class RecipesScreen extends StatefulWidget {
   const RecipesScreen({super.key});
@@ -762,6 +763,32 @@ class _RecipesScreenState extends State<RecipesScreen> {
                               const SizedBox(height: 10),
                               _buildToBuySummaryCard(toBuySummary),
                             ],
+
+                            const SizedBox(height: 26),
+                            WeatherRecipesCard(
+                              readyRecipes: readyToCook
+                                  .map(
+                                    (item) => {
+                                      'nazwa': item.data['nazwa'],
+                                      'ikona': item.data['ikona'],
+                                      'czas_min': item.data['czas_min'],
+                                      'na_cieplo': item.data['na_cieplo'],
+                                      'onTap': () => _showRecipeDetails(item),
+                                    },
+                                  )
+                                  .toList(),
+                              missingOneRecipes: missingOne
+                                  .map(
+                                    (item) => {
+                                      'nazwa': item.data['nazwa'],
+                                      'ikona': item.data['ikona'],
+                                      'czas_min': item.data['czas_min'],
+                                      'na_cieplo': item.data['na_cieplo'],
+                                      'onTap': () => _showRecipeDetails(item),
+                                    },
+                                  )
+                                  .toList(),
+                            ),
 
                             const SizedBox(height: 28),
                             const Center(
