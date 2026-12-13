@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../helpers/allergen_helpers.dart';
 import '../widgets/weather_recipes_card.dart';
+import '../widgets/fortune_wheel_card.dart';
 
 class RecipesScreen extends StatefulWidget {
   const RecipesScreen({super.key});
@@ -788,6 +789,21 @@ class _RecipesScreenState extends State<RecipesScreen> {
                                     },
                                   )
                                   .toList(),
+                            ),
+
+                            const SizedBox(height: 26),
+                            FortuneWheelCard(
+                              recipes: [...readyToCook, ...missingOne]
+                                  .map(
+                                    (item) => {
+                                      'nazwa': item.data['nazwa'],
+                                      'krotka_nazwa': item.data['krotka_nazwa'],
+                                      'onTap': () => _showRecipeDetails(item),
+                                    },
+                                  )
+                                  .toList(),
+                              readyCount: readyToCook.length,
+                              missingCount: missingOne.length,
                             ),
 
                             const SizedBox(height: 28),
