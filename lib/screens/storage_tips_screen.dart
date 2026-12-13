@@ -312,26 +312,26 @@ class _StorageTipsScreenState extends State<StorageTipsScreen> {
               const SizedBox(height: 14),
 
               // --- FILTRY ---
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _buildFilterChip(
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildFilterChip(
                       'Wszystkie (${_tips.length})',
                       'wszystkie',
                     ),
-                    const SizedBox(width: 8),
-                    _buildFilterChip(
-                      '❄️ Do lodówki ($inFridgeCount)',
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildFilterChip(
+                      '❄️ Lodówka ($inFridgeCount)',
                       'lodowka',
                     ),
-                    const SizedBox(width: 8),
-                    _buildFilterChip(
-                      '🌤️ Poza lodówką ($outsideCount)',
-                      'poza',
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildFilterChip('🌤️ Poza ($outsideCount)', 'poza'),
+                  ),
+                ],
               ),
               const SizedBox(height: 18),
 
@@ -447,7 +447,8 @@ class _StorageTipsScreenState extends State<StorageTipsScreen> {
     return GestureDetector(
       onTap: () => setState(() => _selectedFilter = value),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected ? const Color(0xFF9E4263) : Colors.white,
           borderRadius: BorderRadius.circular(14),
@@ -455,12 +456,15 @@ class _StorageTipsScreenState extends State<StorageTipsScreen> {
             color: selected ? const Color(0xFF9E4263) : const Color(0xFFE8DCE0),
           ),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: selected ? Colors.white : const Color(0xFF5A4349),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: selected ? Colors.white : const Color(0xFF5A4349),
+            ),
           ),
         ),
       ),
