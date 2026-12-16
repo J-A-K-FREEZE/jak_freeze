@@ -5,6 +5,7 @@ import '../helpers/allergen_helpers.dart';
 import '../widgets/weather_recipes_card.dart';
 import '../widgets/fortune_wheel_card.dart';
 import '../widgets/recipe_quiz_card.dart';
+import '../widgets/recipe_photos_section.dart';
 
 class RecipesScreen extends StatefulWidget {
   const RecipesScreen({super.key});
@@ -207,6 +208,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
   void _showRecipeDetails(_MatchedRecipe item) {
     final recipe = item.data;
     final String nazwa = recipe['nazwa'] ?? 'Przepis';
+    final String recipeId = (recipe['id'] ?? nazwa).toString();
     final String ikona = recipe['ikona'] ?? '🍽️';
     final String? zdjecieUrl = recipe['zdjecie_url'] as String?;
     final int czas = recipe['czas_min'] ?? 15;
@@ -263,10 +265,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
               const SizedBox(height: 4),
               Text(
                 '$czas min · $porcje ${porcje == 1 ? 'porcja' : 'porcje'}',
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: Color(0xFF8A7278),
-                ),
+                style: const TextStyle(fontSize: 13, color: Color(0xFF8A7278)),
               ),
               if (alergeny.isNotEmpty) ...[
                 const SizedBox(height: 12),
@@ -429,6 +428,8 @@ class _RecipesScreenState extends State<RecipesScreen> {
                   ),
                 ),
               ),
+              const SizedBox(height: 24),
+              RecipePhotosSection(recipeId: recipeId, recipeName: nazwa),
             ],
           ),
         ),
@@ -457,7 +458,13 @@ class _RecipesScreenState extends State<RecipesScreen> {
                   stream: _recipesStream,
                   builder: (context, recipesSnap) {
                     final allRecipes = (recipesSnap.data?.docs ?? [])
-                        .map((d) => d.data() as Map<String, dynamic>)
+                        .map((d) {
+                          final data = Map<String, dynamic>.from(
+                            d.data() as Map,
+                          );
+                          data['id'] = d.id;
+                          return data;
+                        })
                         .where(
                           (r) => !hasForbiddenAllergen(
                             r['alergeny'] as List?,

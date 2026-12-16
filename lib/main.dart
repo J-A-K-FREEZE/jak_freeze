@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+
 import 'firebase_options.dart';
 import 'screens/fridge_screen.dart';
 import 'helpers/recipe_seed.dart';
+import 'screens/quick_photo_upload_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,6 +18,8 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final recipeIdFromQr = Uri.base.queryParameters['przepis'];
+
     return MaterialApp(
       title: 'Moja Lodówka',
       debugShowCheckedModeBanner: false,
@@ -24,7 +28,9 @@ class MyApp extends StatelessWidget {
           seedColor: const Color.fromARGB(255, 119, 1, 103),
         ),
       ),
-      home: const FridgeScreen(),
+      home: (recipeIdFromQr != null && recipeIdFromQr.isNotEmpty)
+          ? QuickPhotoUploadScreen(recipeId: recipeIdFromQr)
+          : const FridgeScreen(),
     );
   }
 }
