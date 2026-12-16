@@ -9,8 +9,17 @@ import 'shopping_list_screen.dart';
 import 'recipes_screen.dart';
 import 'storage_tips_screen.dart';
 
-class FridgeScreen extends StatelessWidget {
+class FridgeScreen extends StatefulWidget {
   const FridgeScreen({super.key});
+
+  @override
+  State<FridgeScreen> createState() => _FridgeScreenState();
+}
+
+class _FridgeScreenState extends State<FridgeScreen> {
+  final Set<String> _dismissedAlertIds = {};
+  late final Stream<QuerySnapshot> _fridgeStream =
+      FirebaseFirestore.instance.collection('lodowka').snapshots();
 
   String _shortExpirationLabel(Timestamp? timestamp) {
     if (timestamp == null) return '';
@@ -125,15 +134,232 @@ class FridgeScreen extends StatelessWidget {
     );
   }
 
+void _showAlertsSheet(
+    BuildContext context,
+    List<QueryDocumentSnapshot> activeAlerts,
+  ) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFFFDF8F6),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final visibleAlerts = activeAlerts
+                .where((d) => !_dismissedAlertIds.contains(d.id))
+                .toList();
+
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE5CDD4),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.notifications_active_outlined,
+                        color: Color(0xFF9E4263),
+                        size: 22,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Alerty ważności (${visibleAlerts.length})',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF3A262B),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Kliknij ✓, aby oznaczyć alert jako przeczytany i ukryć go.',
+                    style: TextStyle(fontSize: 12.5, color: Color(0xFF8A7278)),
+                  ),
+                  const SizedBox(height: 16),
+
+                  if (visibleAlerts.isEmpty)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFF2DCE2)),
+                      ),
+                      child: const Column(
+                        children: [
+                          Text('🎉', style: TextStyle(fontSize: 32)),
+                          SizedBox(height: 8),
+                          Text(
+                            'Brak nowych alertów!',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF3A262B),
+                            ),
+                          ),
+                          SizedBox(height: 4),
+                          Text(
+                            'Wszystkie powiadomienia zostały odczytane lub produkty są świeże.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF8A7278),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 280),
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: visibleAlerts.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        itemBuilder: (_, index) {
+                          final doc = visibleAlerts[index];
+                          final data = doc.data() as Map<String, dynamic>;
+                          final nazwa = data['nazwa'] ?? 'Bez nazwy';
+                          final ikona =
+                              data['ikona'] ?? getEmojiForProduct(null, nazwa);
+                          final ts = data['data_waznosci'] as Timestamp?;
+                          final expInfo = formatExpirationDate(ts);
+
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: const Color(0xFFF2DCE2),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Text(
+                                  ikona,
+                                  style: const TextStyle(fontSize: 24),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        nazwa,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFF3A262B),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        expInfo['text'],
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: expInfo['color'],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Oznacz jako przeczytane',
+                                  onPressed: () {
+                                    setState(() {
+                                      _dismissedAlertIds.add(doc.id);
+                                    });
+                                    setModalState(() {});
+                                  },
+                                  icon: const Icon(
+                                    Icons.check_circle_outline,
+                                    color: Color(0xFF9E4263),
+                                    size: 22,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF9E4263),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const ExpiringScreen(),
+                          ),
+                        );
+                      },
+                      child: const Text(
+                        'Zobacz wszystkie terminy',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+  
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFFDF8F6),
       body: SafeArea(
-        child: StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance.collection('lodowka').snapshots(),
+       child: StreamBuilder<QuerySnapshot>(
+          stream: _fridgeStream,
           builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
+            if (!snapshot.hasData &&
+                snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
             }
             if (snapshot.hasError) {
@@ -187,6 +413,17 @@ class FridgeScreen extends StatelessWidget {
             });
 
             final top3Expiring = withDates.take(3).toList();
+            final urgentDocs = withDates.where((d) {
+              final ts =
+                  (d.data() as Map<String, dynamic>)['data_waznosci']
+                      as Timestamp?;
+              return _isExpiringSoon(ts);
+            }).toList();
+
+            final activeAlerts = urgentDocs
+                .where((d) => !_dismissedAlertIds.contains(d.id))
+                .toList();
+            final unseenCount = activeAlerts.length;
 
             return Column(
               children: [
@@ -196,10 +433,10 @@ class FridgeScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Row(
+                          const Row(
                             children: [
                               Icon(
                                 Icons.eco_outlined,
@@ -217,17 +454,79 @@ class FridgeScreen extends StatelessWidget {
                               ),
                             ],
                           ),
-                          CircleAvatar(
-                            radius: 16,
-                            backgroundColor: Color(0xFFF3D4DE),
-                            child: Text(
-                              'A',
-                              style: TextStyle(
-                                color: Color(0xFF9E4263),
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
+                          Row(
+                            children: [
+                              // --- DZWONECZEK Z ALERTAMI ---
+                              InkWell(
+                                onTap: () =>
+                                    _showAlertsSheet(context, activeAlerts),
+                                borderRadius: BorderRadius.circular(20),
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    Container(
+                                      width: 34,
+                                      height: 34,
+                                      decoration: BoxDecoration(
+                                        color: unseenCount > 0
+                                            ? const Color(0xFFFCEFF3)
+                                            : Colors.white,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: const Color(0xFFF2DCE2),
+                                        ),
+                                      ),
+                                      child: Icon(
+                                        unseenCount > 0
+                                            ? Icons.notifications_active_outlined
+                                            : Icons.notifications_none_outlined,
+                                        color: const Color(0xFF9E4263),
+                                        size: 19,
+                                      ),
+                                    ),
+                                    if (unseenCount > 0)
+                                      Positioned(
+                                        right: -2,
+                                        top: -2,
+                                        child: Container(
+                                          padding: const EdgeInsets.all(4),
+                                          decoration: const BoxDecoration(
+                                            color: Color(0xFFB3261E),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          constraints: const BoxConstraints(
+                                            minWidth: 17,
+                                            minHeight: 17,
+                                          ),
+                                          child: Text(
+                                            '$unseenCount',
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                              height: 1,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
                               ),
-                            ),
+                              const SizedBox(width: 10),
+                              const CircleAvatar(
+                                radius: 16,
+                                backgroundColor: Color(0xFFF3D4DE),
+                                child: Text(
+                                  'A',
+                                  style: TextStyle(
+                                    color: Color(0xFF9E4263),
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -532,7 +831,6 @@ class FridgeScreen extends StatelessWidget {
                                   _buildDoorShelfDivider(),
                                   const SizedBox(height: 16),
 
-                                  // Puste miejsce 2 (na Listę zakupów)
                                   // Półka 2: LISTA ZAKUPÓW
                                   InkWell(
                                     onTap: () {
