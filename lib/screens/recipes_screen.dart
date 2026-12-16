@@ -208,6 +208,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
     final recipe = item.data;
     final String nazwa = recipe['nazwa'] ?? 'Przepis';
     final String ikona = recipe['ikona'] ?? '🍽️';
+    final String? zdjecieUrl = recipe['zdjecie_url'] as String?;
     final int czas = recipe['czas_min'] ?? 15;
     final int porcje = recipe['porcje'] ?? 1;
     final List kroki = recipe['kroki'] ?? [];
@@ -242,34 +243,30 @@ class _RecipesScreenState extends State<RecipesScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              Row(
-                children: [
-                  Text(ikona, style: const TextStyle(fontSize: 38)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          nazwa,
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF3A262B),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '$czas min · $porcje ${porcje == 1 ? 'porcja' : 'porcje'}',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFF8A7278),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+              _buildRecipeImage(
+                zdjecieUrl,
+                ikona,
+                width: double.infinity,
+                height: 180,
+                borderRadius: 18,
+                emojiSize: 48,
+              ),
+              const SizedBox(height: 14),
+              Text(
+                nazwa,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF3A262B),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '$czas min · $porcje ${porcje == 1 ? 'porcja' : 'porcje'}',
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: Color(0xFF8A7278),
+                ),
               ),
               if (alergeny.isNotEmpty) ...[
                 const SizedBox(height: 12),
@@ -993,6 +990,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
     final recipe = item.data;
     final String nazwa = recipe['nazwa'] ?? 'Przepis';
     final String ikona = recipe['ikona'] ?? '🍽️';
+    final String? zdjecieUrl = recipe['zdjecie_url'] as String?;
     final int czas = recipe['czas_min'] ?? 15;
     final int porcje = recipe['porcje'] ?? 1;
 
@@ -1077,11 +1075,31 @@ class _RecipesScreenState extends State<RecipesScreen> {
               ),
               const SizedBox(height: 10),
             ],
+            if (isFirst) ...[
+              _buildRecipeImage(
+                zdjecieUrl,
+                ikona,
+                width: double.infinity,
+                height: 150,
+                borderRadius: 16,
+                emojiSize: 44,
+              ),
+              const SizedBox(height: 12),
+            ],
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(ikona, style: const TextStyle(fontSize: 34)),
-                const SizedBox(width: 12),
+                if (!isFirst) ...[
+                  _buildRecipeImage(
+                    zdjecieUrl,
+                    ikona,
+                    width: 64,
+                    height: 64,
+                    borderRadius: 14,
+                    emojiSize: 30,
+                  ),
+                  const SizedBox(width: 12),
+                ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1131,6 +1149,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
     final recipe = item.data;
     final String nazwa = recipe['nazwa'] ?? 'Przepis';
     final String ikona = recipe['ikona'] ?? '🍽️';
+    final String? zdjecieUrl = recipe['zdjecie_url'] as String?;
     final int czas = recipe['czas_min'] ?? 15;
     final int porcje = recipe['porcje'] ?? 1;
 
@@ -1159,7 +1178,14 @@ class _RecipesScreenState extends State<RecipesScreen> {
           children: [
             Row(
               children: [
-                Text(ikona, style: const TextStyle(fontSize: 32)),
+                _buildRecipeImage(
+                  zdjecieUrl,
+                  ikona,
+                  width: 58,
+                  height: 58,
+                  borderRadius: 14,
+                  emojiSize: 28,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -1412,6 +1438,64 @@ class _RecipesScreenState extends State<RecipesScreen> {
         text,
         textAlign: TextAlign.center,
         style: const TextStyle(color: Color(0xFF9E7F87), fontSize: 13),
+      ),
+    );
+  }
+
+  Widget _buildRecipeImage(
+    String? imageUrl,
+    String fallbackEmoji, {
+    double width = 64,
+    double height = 64,
+    double borderRadius = 14,
+    double emojiSize = 30,
+  }) {
+    if (imageUrl == null || imageUrl.isEmpty) {
+      return Container(
+        width: width,
+        height: height,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: const Color(0xFFFCEFF3),
+          borderRadius: BorderRadius.circular(borderRadius),
+        ),
+        child: Text(fallbackEmoji, style: TextStyle(fontSize: emojiSize)),
+      );
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(borderRadius),
+      child: Image.network(
+        imageUrl,
+        width: width,
+        height: height,
+        fit: BoxFit.cover,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return Container(
+            width: width,
+            height: height,
+            alignment: Alignment.center,
+            color: const Color(0xFFFCEFF3),
+            child: const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Color(0xFF9E4263),
+              ),
+            ),
+          );
+        },
+        errorBuilder: (context, error, stackTrace) {
+          return Container(
+            width: width,
+            height: height,
+            alignment: Alignment.center,
+            color: const Color(0xFFFCEFF3),
+            child: Text(fallbackEmoji, style: TextStyle(fontSize: emojiSize)),
+          );
+        },
       ),
     );
   }

@@ -1,26 +1,55 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Wgrywa gotową bazę przepisów do kolekcji 'przepisy' w Firestore,
-/// ale tylko jeśli kolekcja jest jeszcze pusta.
+/// a jeśli przepisy już istnieją, uzupełnia w nich brakujące pole 'zdjecie_url'.
 Future<void> seedRecipesIfEmpty() async {
   final collection = FirebaseFirestore.instance.collection('przepisy');
-  final snap = await collection.limit(1).get();
-  if (snap.docs.isNotEmpty) return;
+  final snap = await collection.get();
+
+  if (snap.docs.isEmpty) {
+    final batch = FirebaseFirestore.instance.batch();
+    for (final recipe in defaultRecipes) {
+      final docRef = collection.doc();
+      batch.set(docRef, recipe);
+    }
+    await batch.commit();
+    return;
+  }
+
+  // Jeśli baza już istnieje, dopisz brakujące linki do zdjęć po nazwie przepisu
+  final imageByName = <String, String>{
+    for (final r in defaultRecipes)
+      r['nazwa'] as String: r['zdjecie_url'] as String,
+  };
 
   final batch = FirebaseFirestore.instance.batch();
-  for (final recipe in defaultRecipes) {
-    final docRef = collection.doc();
-    batch.set(docRef, recipe);
+  bool hasUpdates = false;
+
+  for (final doc in snap.docs) {
+    final data = doc.data();
+    final name = data['nazwa'] as String?;
+    final currentImage = data['zdjecie_url'] as String?;
+
+    if (name != null &&
+        imageByName.containsKey(name) &&
+        (currentImage == null || currentImage.isEmpty)) {
+      batch.update(doc.reference, {'zdjecie_url': imageByName[name]});
+      hasUpdates = true;
+    }
   }
-  await batch.commit();
+
+  if (hasUpdates) {
+    await batch.commit();
+  }
 }
 
 final defaultRecipes = [
-    // --- 5 PRZEPISÓW Z WASZEJ MAKIETY ---
+  // --- 5 PRZEPISÓW Z WASZEJ MAKIETY ---
   {
     'nazwa': 'Sałatka brokułowa z jogurtem',
     'krotka_nazwa': 'Sałatka\nbrokułowa',
     'ikona': '🥦',
+    'zdjecie_url': 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=600&q=80',
     'czas_min': 15,
     'porcje': 1,
     'smak': 'słone',
@@ -41,6 +70,7 @@ final defaultRecipes = [
     'nazwa': 'Frittata z brokułem i fetą',
     'krotka_nazwa': 'Frittata\nz brokułem',
     'ikona': '🍳',
+    'zdjecie_url': 'https://images.unsplash.com/photo-1510693206972-df098062cb71?auto=format&fit=crop&w=600&q=80',
     'czas_min': 25,
     'porcje': 1,
     'smak': 'słone',
@@ -62,6 +92,7 @@ final defaultRecipes = [
     'nazwa': 'Jajka w pomidorach z fetą',
     'krotka_nazwa': 'Jajka\nw pomidorach',
     'ikona': '🍅',
+    'zdjecie_url': 'https://images.unsplash.com/photo-1590412200988-a436970781fa?auto=format&fit=crop&w=600&q=80',
     'czas_min': 20,
     'porcje': 1,
     'smak': 'słone',
@@ -82,6 +113,7 @@ final defaultRecipes = [
     'nazwa': 'Makaron z brokułem i fetą',
     'krotka_nazwa': 'Makaron\nz brokułem',
     'ikona': '🍝',
+    'zdjecie_url': 'https://images.unsplash.com/photo-1473093295043-cdd812d0e601?auto=format&fit=crop&w=600&q=80',
     'czas_min': 20,
     'porcje': 1,
     'smak': 'słone',
@@ -102,6 +134,7 @@ final defaultRecipes = [
     'nazwa': 'Jogurt z bananem',
     'krotka_nazwa': 'Jogurt\nz bananem',
     'ikona': '🍌',
+    'zdjecie_url': 'https://images.unsplash.com/photo-1488477181946-6428a0291777?auto=format&fit=crop&w=600&q=80',
     'czas_min': 5,
     'porcje': 1,
     'smak': 'słodkie',
@@ -122,6 +155,7 @@ final defaultRecipes = [
     'nazwa': 'Owsianka z bananem i orzechami',
     'krotka_nazwa': 'Owsianka\nz orzechami',
     'ikona': '🥣',
+    'zdjecie_url': 'https://images.unsplash.com/photo-1517673132405-a56a62b18caf?auto=format&fit=crop&w=600&q=80',
     'czas_min': 10,
     'porcje': 1,
     'smak': 'słodkie',
@@ -142,6 +176,7 @@ final defaultRecipes = [
     'nazwa': 'Jajecznica na maśle',
     'krotka_nazwa': 'Jajecznica\nna maśle',
     'ikona': '🥚',
+    'zdjecie_url': 'https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=600&q=80',
     'czas_min': 10,
     'porcje': 1,
     'smak': 'słone',
@@ -160,6 +195,7 @@ final defaultRecipes = [
     'nazwa': 'Tosty z serem i szynką',
     'krotka_nazwa': 'Tosty\nz serem',
     'ikona': '🥪',
+    'zdjecie_url': 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&w=600&q=80',
     'czas_min': 10,
     'porcje': 1,
     'smak': 'słone',
@@ -180,6 +216,7 @@ final defaultRecipes = [
     'nazwa': 'Kanapki z twarogiem i pomidorem',
     'krotka_nazwa': 'Kanapki\nz twarogiem',
     'ikona': '🍞',
+    'zdjecie_url': 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=600&q=80',
     'czas_min': 5,
     'porcje': 1,
     'smak': 'słone',
@@ -199,13 +236,18 @@ final defaultRecipes = [
     'nazwa': 'Kurczak z ryżem i brokułem',
     'krotka_nazwa': 'Kurczak\nz ryżem',
     'ikona': '🍗',
+    'zdjecie_url': 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=600&q=80',
     'czas_min': 30,
     'porcje': 1,
     'smak': 'słone',
     'na_cieplo': true,
     'alergeny': [],
     'skladniki': [
-      {'nazwa': '150 g piersi z kurczaka', 'klucz': 'kurczak', 'ilosc': '150 g'},
+      {
+        'nazwa': '150 g piersi z kurczaka',
+        'klucz': 'kurczak',
+        'ilosc': '150 g',
+      },
       {'nazwa': '100 g ryżu', 'klucz': 'ryż', 'ilosc': '100 g'},
       {'nazwa': '1/2 brokułu', 'klucz': 'brokuł', 'ilosc': '1 szt.'},
     ],
@@ -219,6 +261,7 @@ final defaultRecipes = [
     'nazwa': 'Sałatka z kurczakiem i ogórkiem',
     'krotka_nazwa': 'Sałatka\nz kurczakiem',
     'ikona': '🥗',
+    'zdjecie_url': 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=600&q=80',
     'czas_min': 15,
     'porcje': 1,
     'smak': 'słone',
@@ -240,6 +283,7 @@ final defaultRecipes = [
     'nazwa': 'Makaron pomidorowy z serem',
     'krotka_nazwa': 'Makaron\npomidorowy',
     'ikona': '🍝',
+    'zdjecie_url': 'https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=600&q=80',
     'czas_min': 20,
     'porcje': 1,
     'smak': 'słone',
@@ -260,6 +304,7 @@ final defaultRecipes = [
     'nazwa': 'Koktajl bananowo-truskawkowy',
     'krotka_nazwa': 'Koktajl\nowocowy',
     'ikona': '🍓',
+    'zdjecie_url': 'https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=600&q=80',
     'czas_min': 5,
     'porcje': 1,
     'smak': 'słodkie',
@@ -279,6 +324,7 @@ final defaultRecipes = [
     'nazwa': 'Łosoś pieczony z ziemniakami',
     'krotka_nazwa': 'Łosoś\nz ziemniakami',
     'ikona': '🐟',
+    'zdjecie_url': 'https://images.unsplash.com/photo-1467003909585-2f8a72700288?auto=format&fit=crop&w=600&q=80',
     'czas_min': 30,
     'porcje': 1,
     'smak': 'słone',
@@ -298,6 +344,7 @@ final defaultRecipes = [
     'nazwa': 'Sałatka owocowa z orzechami',
     'krotka_nazwa': 'Sałatka\nowocowa',
     'ikona': '🍎',
+    'zdjecie_url': 'https://images.unsplash.com/photo-1519996529931-28324d5a630e?auto=format&fit=crop&w=600&q=80',
     'czas_min': 10,
     'porcje': 1,
     'smak': 'słodkie',
@@ -317,6 +364,7 @@ final defaultRecipes = [
     'nazwa': 'Omlet na słodko z bananem',
     'krotka_nazwa': 'Omlet\nz bananem',
     'ikona': '🥞',
+    'zdjecie_url': 'https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?auto=format&fit=crop&w=600&q=80',
     'czas_min': 15,
     'porcje': 1,
     'smak': 'słodkie',
@@ -338,6 +386,7 @@ final defaultRecipes = [
     'nazwa': 'Naleśniki z jabłkiem',
     'krotka_nazwa': 'Naleśniki\nz jabłkiem',
     'ikona': '🍏',
+    'zdjecie_url': 'https://images.unsplash.com/photo-1519676867240-f03562e64548?auto=format&fit=crop&w=600&q=80',
     'czas_min': 25,
     'porcje': 2,
     'smak': 'słodkie',
@@ -359,6 +408,7 @@ final defaultRecipes = [
     'nazwa': 'Zupa krem z pomidorów',
     'krotka_nazwa': 'Zupa\npomidorowa',
     'ikona': '🥣',
+    'zdjecie_url': 'https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=600&q=80',
     'czas_min': 25,
     'porcje': 2,
     'smak': 'słone',
@@ -367,7 +417,11 @@ final defaultRecipes = [
     'skladniki': [
       {'nazwa': '4 pomidory', 'klucz': 'pomidor', 'ilosc': '4 szt.'},
       {'nazwa': '1 cebula', 'klucz': 'cebul', 'ilosc': '1 szt.'},
-      {'nazwa': '2 łyżki śmietany lub jogurtu', 'klucz': 'śmietan', 'ilosc': '50 g'},
+      {
+        'nazwa': '2 łyżki śmietany lub jogurtu',
+        'klucz': 'śmietan',
+        'ilosc': '50 g',
+      },
     ],
     'kroki': [
       'Posiekaj cebulę i zeszklij w garnku, dodaj pokrojone pomidory i pół szklanki wody.',
