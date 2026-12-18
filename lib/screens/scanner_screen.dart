@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:flutter/foundation.dart';
+import '../helpers/app_settings.dart';
 
 class ScannerScreen extends StatefulWidget {
   const ScannerScreen({super.key});
@@ -81,6 +82,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                   CircleAvatar(
                     backgroundColor: Colors.black54,
                     child: IconButton(
+                      tooltip: AppSettings.t('Zamknij', 'Close'),
                       icon: const Icon(Icons.close, color: Colors.white),
                       onPressed: () => Navigator.pop(context, '-1'),
                     ),
@@ -88,6 +90,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                   CircleAvatar(
                     backgroundColor: Colors.black54,
                     child: IconButton(
+                      tooltip: AppSettings.t('Latarka', 'Flashlight'),
                       icon: const Icon(Icons.flash_on, color: Colors.white),
                       onPressed: () => _controller.toggleTorch(),
                     ),

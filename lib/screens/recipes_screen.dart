@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../helpers/allergen_helpers.dart';
+import '../helpers/app_settings.dart';
 import '../widgets/weather_recipes_card.dart';
 import '../widgets/fortune_wheel_card.dart';
 import '../widgets/recipe_quiz_card.dart';
 import '../widgets/recipe_photos_section.dart';
+import 'profile_screen.dart';
 
 class RecipesScreen extends StatefulWidget {
   const RecipesScreen({super.key});
@@ -51,6 +54,36 @@ class _RecipesScreenState extends State<RecipesScreen> {
     'marchew': 'Marchewka',
   };
 
+  static const Map<String, String> _prettyNamesEn = {
+    'masł': 'Butter',
+    'jajk': 'Eggs',
+    'mlek': 'Milk',
+    'fet': 'Feta cheese',
+    'owsian': 'Oats',
+    'orzech': 'Nuts',
+    'szynk': 'Ham',
+    'ogór': 'Cucumber',
+    'sałat': 'Lettuce',
+    'truskawk': 'Strawberries',
+    'jabłk': 'Apple',
+    'mąk': 'Flour',
+    'cebul': 'Onion',
+    'śmietan': 'Sour cream',
+    'ser': 'Yellow cheese',
+    'makaron': 'Pasta',
+    'banan': 'Banana',
+    'brokuł': 'Broccoli',
+    'pomidor': 'Tomatoes',
+    'jogurt': 'Yogurt',
+    'chleb': 'Bread',
+    'twaróg': 'Cottage cheese',
+    'kurczak': 'Chicken',
+    'ryż': 'Rice',
+    'łosoś': 'Salmon',
+    'ziemniak': 'Potatoes',
+    'marchew': 'Carrot',
+  };
+
   @override
   void initState() {
     super.initState();
@@ -73,12 +106,45 @@ class _RecipesScreenState extends State<RecipesScreen> {
     return '$count $many';
   }
 
+  String _pluralizeEn(int count, String one, String many) {
+    return count == 1 ? '$count $one' : '$count $many';
+  }
+
+  String _ideasLabel(int count) {
+    if (AppSettings.isEnglish) {
+      return '${_pluralizeEn(count, 'idea', 'ideas')} for you';
+    }
+    return '${_pluralize(count, 'pomysł', 'pomysły', 'pomysłów')} dla Ciebie';
+  }
+
+  String _recipesCountLabel(int count) {
+    if (AppSettings.isEnglish) {
+      return _pluralizeEn(count, 'recipe', 'recipes');
+    }
+    return _pluralize(count, 'przepis', 'przepisy', 'przepisów');
+  }
+
+  String _productsCountLabel(int count) {
+    if (AppSettings.isEnglish) {
+      return _pluralizeEn(count, 'item', 'items');
+    }
+    return _pluralize(count, 'produkt', 'produkty', 'produktów');
+  }
+
+  String _portionsLabel(int porcje) {
+    if (AppSettings.isEnglish) {
+      return '$porcje ${porcje == 1 ? 'serving' : 'servings'}';
+    }
+    return '$porcje ${porcje == 1 ? 'porcja' : 'porcje'}';
+  }
+
   String _capitalize(String text) {
     final t = text.trim();
     if (t.isEmpty) return t;
     return t[0].toUpperCase() + t.substring(1);
   }
 
+  /// Polska nazwa do zapisu w Firestore (zgodna z rozpoznawaniem kategorii)
   String _prettyIngredientName(dynamic klucz, dynamic fallback) {
     final k = (klucz ?? '').toString().toLowerCase().trim();
     if (_prettyNames.containsKey(k)) {
@@ -88,15 +154,26 @@ class _RecipesScreenState extends State<RecipesScreen> {
     return _capitalize(text);
   }
 
+  /// Nazwa wyświetlana w interfejsie (PL / EN)
+  String _displayIngredientName(dynamic klucz, dynamic fallback) {
+    final k = (klucz ?? '').toString().toLowerCase().trim();
+    if (AppSettings.isEnglish && _prettyNamesEn.containsKey(k)) {
+      return _prettyNamesEn[k]!;
+    }
+    return _prettyIngredientName(klucz, fallback);
+  }
+
   /// Dopisuje pojedynczy brakujący składnik do kolekcji 'zakupy'
   Future<void> _addMissingToShoppingList(
     String nazwa,
     String ilosc,
     String recipeName, {
+    String? displayLabel,
     bool showSnack = true,
   }) async {
     final cleanName = _capitalize(nazwa);
     if (cleanName.isEmpty) return;
+    final label = displayLabel ?? cleanName;
 
     await FirebaseFirestore.instance.collection('zakupy').add({
       'nazwa': cleanName,
@@ -108,7 +185,14 @@ class _RecipesScreenState extends State<RecipesScreen> {
 
     if (showSnack && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Dopisano do listy zakupów: $cleanName')),
+        SnackBar(
+          content: Text(
+            AppSettings.t(
+              'Dopisano do listy zakupów: $label',
+              'Added to shopping list: $label',
+            ),
+          ),
+        ),
       );
     }
   }
@@ -136,7 +220,9 @@ class _RecipesScreenState extends State<RecipesScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Dodano ${_pluralize(items.length, 'produkt', 'produkty', 'produktów')} do listy zakupów!',
+            AppSettings.isEnglish
+                ? 'Added ${_productsCountLabel(items.length)} to shopping list!'
+                : 'Dodano ${_productsCountLabel(items.length)} do listy zakupów!',
           ),
         ),
       );
@@ -198,16 +284,34 @@ class _RecipesScreenState extends State<RecipesScreen> {
   }
 
   String _formatUrgencyLabel(String productName, int days) {
-    if (days < 0) return '$productName: po terminie';
-    if (days == 0) return '$productName: termin dzisiaj';
-    if (days == 1) return '$productName: termin jutro';
-    return '$productName: za $days dni';
+    if (days < 0) {
+      return AppSettings.t(
+        '$productName: po terminie',
+        '$productName: expired',
+      );
+    }
+    if (days == 0) {
+      return AppSettings.t(
+        '$productName: termin dzisiaj',
+        '$productName: expires today',
+      );
+    }
+    if (days == 1) {
+      return AppSettings.t(
+        '$productName: termin jutro',
+        '$productName: expires tomorrow',
+      );
+    }
+    return AppSettings.t(
+      '$productName: za $days dni',
+      '$productName: in $days days',
+    );
   }
 
   /// Wysuwany panel ze szczegółami przepisu i krokami przygotowania
   void _showRecipeDetails(_MatchedRecipe item) {
     final recipe = item.data;
-    final String nazwa = recipe['nazwa'] ?? 'Przepis';
+    final String nazwa = recipe['nazwa'] ?? AppSettings.t('Przepis', 'Recipe');
     final String recipeId = (recipe['id'] ?? nazwa).toString();
     final String ikona = recipe['ikona'] ?? '🍽️';
     final String? zdjecieUrl = recipe['zdjecie_url'] as String?;
@@ -216,10 +320,16 @@ class _RecipesScreenState extends State<RecipesScreen> {
     final List kroki = recipe['kroki'] ?? [];
     final List alergeny = recipe['alergeny'] ?? [];
 
+    final bool isDark = AppSettings.isDark;
+    final Color successColor =
+        isDark ? const Color(0xFFA5D6A7) : const Color(0xFF3E6B48);
+    final Color warningColor =
+        isDark ? const Color(0xFFFFAB91) : const Color(0xFFB85D3B);
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFFFDF8F6),
+      backgroundColor: AppColors.bg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -239,7 +349,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE0CCD2),
+                    color: AppColors.border,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -256,16 +366,16 @@ class _RecipesScreenState extends State<RecipesScreen> {
               const SizedBox(height: 14),
               Text(
                 nazwa,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF3A262B),
+                  color: AppColors.text,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
-                '$czas min · $porcje ${porcje == 1 ? 'porcja' : 'porcje'}',
-                style: const TextStyle(fontSize: 13, color: Color(0xFF8A7278)),
+                '$czas min · ${_portionsLabel(porcje)}',
+                style: TextStyle(fontSize: 13, color: AppColors.subtext),
               ),
               if (alergeny.isNotEmpty) ...[
                 const SizedBox(height: 12),
@@ -280,15 +390,15 @@ class _RecipesScreenState extends State<RecipesScreen> {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFBE9EE),
+                            color: AppColors.softCard,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
-                            'Alergen: $a',
-                            style: const TextStyle(
+                            AppSettings.t('Alergen: $a', 'Allergen: $a'),
+                            style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF9E4263),
+                              color: AppColors.primary,
                             ),
                           ),
                         ),
@@ -297,12 +407,12 @@ class _RecipesScreenState extends State<RecipesScreen> {
                 ),
               ],
               const SizedBox(height: 20),
-              const Text(
-                'Składniki',
+              Text(
+                AppSettings.t('Składniki', 'Ingredients'),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF3A262B),
+                  color: AppColors.text,
                 ),
               ),
               const SizedBox(height: 8),
@@ -311,18 +421,18 @@ class _RecipesScreenState extends State<RecipesScreen> {
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.check_circle,
                         size: 18,
-                        color: Color(0xFF3E6B48),
+                        color: successColor,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           ing['nazwa'] ?? '',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
-                            color: Color(0xFF3A262B),
+                            color: AppColors.text,
                           ),
                         ),
                       ),
@@ -335,18 +445,21 @@ class _RecipesScreenState extends State<RecipesScreen> {
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.add_shopping_cart,
                         size: 18,
-                        color: Color(0xFFB85D3B),
+                        color: warningColor,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          '${ing['nazwa'] ?? ''} (brak w lodówce)',
-                          style: const TextStyle(
+                          AppSettings.t(
+                            '${ing['nazwa'] ?? ''} (brak w lodówce)',
+                            '${ing['nazwa'] ?? ''} (missing)',
+                          ),
+                          style: TextStyle(
                             fontSize: 14,
-                            color: Color(0xFFB85D3B),
+                            color: warningColor,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -365,12 +478,16 @@ class _RecipesScreenState extends State<RecipesScreen> {
                             _prettyIngredientName(ing['klucz'], ing['nazwa']),
                             ing['ilosc'] ?? '1',
                             nazwa,
+                            displayLabel: _displayIngredientName(
+                              ing['klucz'],
+                              ing['nazwa'],
+                            ),
                           );
                         },
-                        child: const Text(
-                          '+ Do listy',
+                        child: Text(
+                          AppSettings.t('+ Do listy', '+ Add'),
                           style: TextStyle(
-                            color: Color(0xFF9E4263),
+                            color: AppColors.primary,
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
                           ),
@@ -381,12 +498,12 @@ class _RecipesScreenState extends State<RecipesScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              const Text(
-                'Przygotowanie',
+              Text(
+                AppSettings.t('Przygotowanie', 'Instructions'),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF3A262B),
+                  color: AppColors.text,
                 ),
               ),
               const SizedBox(height: 10),
@@ -400,16 +517,16 @@ class _RecipesScreenState extends State<RecipesScreen> {
                         width: 24,
                         height: 24,
                         alignment: Alignment.center,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFFBE9EE),
+                        decoration: BoxDecoration(
+                          color: AppColors.softCard,
                           shape: BoxShape.circle,
                         ),
                         child: Text(
                           '${entry.key + 1}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF9E4263),
+                            color: AppColors.primary,
                           ),
                         ),
                       ),
@@ -417,9 +534,9 @@ class _RecipesScreenState extends State<RecipesScreen> {
                       Expanded(
                         child: Text(
                           entry.value.toString(),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
-                            color: Color(0xFF3A262B),
+                            color: AppColors.text,
                             height: 1.4,
                           ),
                         ),
@@ -439,8 +556,18 @@ class _RecipesScreenState extends State<RecipesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final bool isDark = AppSettings.isDark;
+    final Color successColor =
+        isDark ? const Color(0xFFA5D6A7) : const Color(0xFF3E6B48);
+
+    final user = FirebaseAuth.instance.currentUser;
+    final initial = (user?.displayName?.isNotEmpty == true
+            ? user!.displayName![0]
+            : (user?.email?.isNotEmpty == true ? user!.email![0] : 'A'))
+        .toUpperCase();
+
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF8F6),
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: StreamBuilder<List<String>>(
           stream: _allergensStream,
@@ -514,6 +641,10 @@ class _RecipesScreenState extends State<RecipesScreen> {
                             missing['klucz'],
                             missing['nazwa'],
                           ),
+                          'displayName': _displayIngredientName(
+                            missing['klucz'],
+                            missing['nazwa'],
+                          ),
                           'ilosc': (missing['ilosc'] ?? '1').toString(),
                           'przepis': (item.data['nazwa'] ?? '').toString(),
                         });
@@ -526,36 +657,49 @@ class _RecipesScreenState extends State<RecipesScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // --- GÓRNY PASEK ---
-                          const Row(
+                          Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Row(
                                 children: [
                                   Icon(
                                     Icons.eco_outlined,
-                                    color: Color(0xFF9E4263),
+                                    color: AppColors.primary,
                                     size: 20,
                                   ),
-                                  SizedBox(width: 6),
+                                  const SizedBox(width: 6),
                                   Text(
                                     'J.A.K. Freeze',
                                     style: TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w700,
-                                      color: Color(0xFF9E4263),
+                                      color: AppColors.primary,
                                     ),
                                   ),
                                 ],
                               ),
-                              CircleAvatar(
-                                radius: 16,
-                                backgroundColor: Color(0xFFF3D4DE),
-                                child: Text(
-                                  'A',
-                                  style: TextStyle(
-                                    color: Color(0xFF9E4263),
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
+                              InkWell(
+                                onTap: () async {
+                                  await Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          const ProfileScreen(),
+                                    ),
+                                  );
+                                  if (mounted) setState(() {});
+                                },
+                                borderRadius: BorderRadius.circular(20),
+                                child: CircleAvatar(
+                                  radius: 16,
+                                  backgroundColor: AppColors.avatarBg,
+                                  child: Text(
+                                    initial,
+                                    style: TextStyle(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -567,21 +711,21 @@ class _RecipesScreenState extends State<RecipesScreen> {
                           InkWell(
                             onTap: () => Navigator.pop(context),
                             borderRadius: BorderRadius.circular(8),
-                            child: const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 4),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
                                     Icons.chevron_left,
-                                    color: Color(0xFF9E4263),
+                                    color: AppColors.primary,
                                     size: 20,
                                   ),
-                                  SizedBox(width: 2),
+                                  const SizedBox(width: 2),
                                   Text(
-                                    'Moja lodówka',
+                                    AppSettings.t('Moja lodówka', 'My fridge'),
                                     style: TextStyle(
-                                      color: Color(0xFF9E4263),
+                                      color: AppColors.primary,
                                       fontSize: 14,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -597,24 +741,27 @@ class _RecipesScreenState extends State<RecipesScreen> {
                             crossAxisAlignment: CrossAxisAlignment.end,
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Expanded(
+                              Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Przepisy',
+                                      AppSettings.t('Przepisy', 'Recipes'),
                                       style: TextStyle(
                                         fontSize: 28,
                                         fontWeight: FontWeight.bold,
-                                        color: Color(0xFF3A262B),
+                                        color: AppColors.text,
                                       ),
                                     ),
-                                    SizedBox(height: 4),
+                                    const SizedBox(height: 4),
                                     Text(
-                                      'Coś pysznego z tego, co już masz.',
+                                      AppSettings.t(
+                                        'Coś pysznego z tego, co już masz.',
+                                        'Something tasty from what you have.',
+                                      ),
                                       style: TextStyle(
                                         fontSize: 14,
-                                        color: Color(0xFF8A7278),
+                                        color: AppColors.subtext,
                                       ),
                                     ),
                                   ],
@@ -627,15 +774,15 @@ class _RecipesScreenState extends State<RecipesScreen> {
                                     vertical: 5,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFFBE9EE),
+                                    color: AppColors.softCard,
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(
-                                    '${_pluralize(totalIdeas, 'pomysł', 'pomysły', 'pomysłów')} dla Ciebie',
-                                    style: const TextStyle(
+                                    _ideasLabel(totalIdeas),
+                                    style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
-                                      color: Color(0xFF9E4263),
+                                      color: AppColors.primary,
                                     ),
                                   ),
                                 ),
@@ -659,12 +806,15 @@ class _RecipesScreenState extends State<RecipesScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Text(
-                                  'Masz wszystko pod ręką',
+                                Text(
+                                  AppSettings.t(
+                                    'Masz wszystko pod ręką',
+                                    'Ready to cook',
+                                  ),
                                   style: TextStyle(
                                     fontSize: 20,
                                     fontWeight: FontWeight.bold,
-                                    color: Color(0xFF3A262B),
+                                    color: AppColors.text,
                                   ),
                                 ),
                                 Container(
@@ -673,20 +823,15 @@ class _RecipesScreenState extends State<RecipesScreen> {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFFBE9EE),
+                                    color: AppColors.softCard,
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(
-                                    _pluralize(
-                                      readyToCook.length,
-                                      'przepis',
-                                      'przepisy',
-                                      'przepisów',
-                                    ),
-                                    style: const TextStyle(
+                                    _recipesCountLabel(readyToCook.length),
+                                    style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
-                                      color: Color(0xFF9E4263),
+                                      color: AppColors.primary,
                                     ),
                                   ),
                                 ),
@@ -694,17 +839,22 @@ class _RecipesScreenState extends State<RecipesScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '${_pluralize(readyToCook.length, 'przepis', 'przepisy', 'przepisów')} bez zakupów. Najpierw zużyj to, co ma najkrótszy termin.',
-                              style: const TextStyle(
+                              AppSettings.isEnglish
+                                  ? '${_recipesCountLabel(readyToCook.length)} with no shopping needed. Use items expiring soonest first.'
+                                  : '${_recipesCountLabel(readyToCook.length)} bez zakupów. Najpierw zużyj to, co ma najkrótszy termin.',
+                              style: TextStyle(
                                 fontSize: 13,
-                                color: Color(0xFF8A7278),
+                                color: AppColors.subtext,
                               ),
                             ),
                             const SizedBox(height: 12),
 
                             if (readyToCook.isEmpty)
                               _buildEmptyBox(
-                                'Brak przepisów do zrobienia w 100% z obecnej zawartości lodówki.',
+                                AppSettings.t(
+                                  'Brak przepisów do zrobienia w 100% z obecnej zawartości lodówki.',
+                                  'No recipes you can make completely from what is in your fridge.',
+                                ),
                               )
                             else ...[
                               ...readyToCook.asMap().entries.map(
@@ -714,21 +864,24 @@ class _RecipesScreenState extends State<RecipesScreen> {
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              const Row(
+                              Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Icon(
                                     Icons.info_outline,
                                     size: 15,
-                                    color: Color(0xFF8A7278),
+                                    color: AppColors.subtext,
                                   ),
-                                  SizedBox(width: 6),
+                                  const SizedBox(width: 6),
                                   Expanded(
                                     child: Text(
-                                      'To alternatywne pomysły, nie wspólny jadłospis. Każdy przepis mieści się w zapasach Twojej lodówki.',
+                                      AppSettings.t(
+                                        'To alternatywne pomysły, nie wspólny jadłospis. Każdy przepis mieści się w zapasach Twojej lodówki.',
+                                        'These are alternative ideas, not a combined meal plan. Each recipe fits within your fridge stock.',
+                                      ),
                                       style: TextStyle(
                                         fontSize: 12,
-                                        color: Color(0xFF8A7278),
+                                        color: AppColors.subtext,
                                         height: 1.35,
                                       ),
                                     ),
@@ -740,27 +893,36 @@ class _RecipesScreenState extends State<RecipesScreen> {
                             const SizedBox(height: 26),
 
                             // --- SEKCJA 2: BRAKUJE TYLKO JEDNEJ RZECZY ---
-                            const Text(
-                              'Brakuje tylko jednej rzeczy',
+                            Text(
+                              AppSettings.t(
+                                'Brakuje tylko jednej rzeczy',
+                                'Missing just one thing',
+                              ),
                               style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF3A262B),
+                                color: AppColors.text,
                               ),
                             ),
                             const SizedBox(height: 4),
-                            const Text(
-                              'Mały zakup, nowy pomysł na coś dobrego.',
+                            Text(
+                              AppSettings.t(
+                                'Mały zakup, nowy pomysł na coś dobrego.',
+                                'One small trip, a fresh meal idea.',
+                              ),
                               style: TextStyle(
                                 fontSize: 13,
-                                color: Color(0xFF8A7278),
+                                color: AppColors.subtext,
                               ),
                             ),
                             const SizedBox(height: 12),
 
                             if (missingOne.isEmpty)
                               _buildEmptyBox(
-                                'Brak przepisów, którym brakuje tylko jednego składnika.',
+                                AppSettings.t(
+                                  'Brak przepisów, którym brakuje tylko jednego składnika.',
+                                  'No recipes missing just one ingredient.',
+                                ),
                               )
                             else ...[
                               ...missingOne.map(
@@ -832,21 +994,24 @@ class _RecipesScreenState extends State<RecipesScreen> {
                             ),
 
                             const SizedBox(height: 28),
-                            const Center(
+                            Center(
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
                                     Icons.eco_outlined,
                                     size: 15,
-                                    color: Color(0xFF3E6B48),
+                                    color: successColor,
                                   ),
-                                  SizedBox(width: 6),
+                                  const SizedBox(width: 6),
                                   Text(
-                                    'Dobrze zjeść. Mniej zmarnować.',
+                                    AppSettings.t(
+                                      'Dobrze zjeść. Mniej zmarnować.',
+                                      'Eat well. Waste less.',
+                                    ),
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: Color(0xFF8A7278),
+                                      color: AppColors.subtext,
                                     ),
                                   ),
                                 ],
@@ -868,6 +1033,10 @@ class _RecipesScreenState extends State<RecipesScreen> {
 
   /// Zwijany pasek alergii
   Widget _buildAllergiesBar(List<String> userAllergens) {
+    final bool isDark = AppSettings.isDark;
+    final Color bodyText =
+        isDark ? const Color(0xFFD8C5CB) : const Color(0xFF5A4349);
+
     final activeLabels = availableAllergens
         .where((a) => userAllergens.contains(a['id']))
         .map((a) => '${a['ikona']} ${a['nazwa']}')
@@ -876,12 +1045,12 @@ class _RecipesScreenState extends State<RecipesScreen> {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: userAllergens.isNotEmpty
-              ? const Color(0xFFE6BAC7)
-              : const Color(0xFFF2DCE2),
+              ? (isDark ? const Color(0xFF7D4B5D) : const Color(0xFFE6BAC7))
+              : AppColors.border,
         ),
       ),
       child: Column(
@@ -894,25 +1063,28 @@ class _RecipesScreenState extends State<RecipesScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.health_and_safety_outlined,
                     size: 18,
-                    color: Color(0xFF9E4263),
+                    color: AppColors.primary,
                   ),
                   const SizedBox(width: 8),
-                  const Text(
-                    'Alergie:',
+                  Text(
+                    AppSettings.t('Alergie:', 'Allergies:'),
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF3A262B),
+                      color: AppColors.text,
                     ),
                   ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       activeLabels.isEmpty
-                          ? 'Brak (wszystkie przepisy)'
+                          ? AppSettings.t(
+                              'Brak (wszystkie przepisy)',
+                              'None (all recipes)',
+                            )
                           : activeLabels.join(', '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -922,8 +1094,8 @@ class _RecipesScreenState extends State<RecipesScreen> {
                             ? FontWeight.normal
                             : FontWeight.w600,
                         color: activeLabels.isEmpty
-                            ? const Color(0xFF8A7278)
-                            : const Color(0xFF9E4263),
+                            ? AppColors.subtext
+                            : AppColors.primary,
                       ),
                     ),
                   ),
@@ -932,7 +1104,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
                         ? Icons.keyboard_arrow_up
                         : Icons.keyboard_arrow_down,
                     size: 20,
-                    color: const Color(0xFF9E4263),
+                    color: AppColors.primary,
                   ),
                 ],
               ),
@@ -944,7 +1116,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Divider(height: 1, color: Color(0xFFF3E4E8)),
+                  Divider(height: 1, color: AppColors.border),
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
@@ -961,13 +1133,13 @@ class _RecipesScreenState extends State<RecipesScreen> {
                           ),
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? const Color(0xFF9E4263)
-                                : const Color(0xFFFDF8F6),
+                                ? AppColors.buttonBg
+                                : AppColors.bg,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: isSelected
-                                  ? const Color(0xFF9E4263)
-                                  : const Color(0xFFECDCE0),
+                                  ? AppColors.buttonBg
+                                  : AppColors.border,
                             ),
                           ),
                           child: Text(
@@ -975,9 +1147,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: isSelected
-                                  ? Colors.white
-                                  : const Color(0xFF5A4349),
+                              color: isSelected ? Colors.white : bodyText,
                             ),
                           ),
                         ),
@@ -994,8 +1164,12 @@ class _RecipesScreenState extends State<RecipesScreen> {
 
   /// Karta przepisu "Masz wszystko pod ręką"
   Widget _buildReadyRecipeCard(_MatchedRecipe item, {bool isFirst = false}) {
+    final bool isDark = AppSettings.isDark;
+    final Color bodyText =
+        isDark ? const Color(0xFFD8C5CB) : const Color(0xFF5A4349);
+
     final recipe = item.data;
-    final String nazwa = recipe['nazwa'] ?? 'Przepis';
+    final String nazwa = recipe['nazwa'] ?? AppSettings.t('Przepis', 'Recipe');
     final String ikona = recipe['ikona'] ?? '🍽️';
     final String? zdjecieUrl = recipe['zdjecie_url'] as String?;
     final int czas = recipe['czas_min'] ?? 15;
@@ -1008,20 +1182,31 @@ class _RecipesScreenState extends State<RecipesScreen> {
     final bool hasUrgent =
         item.soonestExpiryDays != null && item.soonestExpiryDays! <= 3;
 
+    final Color urgentBg = (hasUrgent && item.soonestExpiryDays! <= 0)
+        ? (isDark ? const Color(0xFF421F26) : const Color(0xFFFDE8E8))
+        : (isDark ? const Color(0xFF42301A) : const Color(0xFFFFF3E6));
+    final Color urgentText = (hasUrgent && item.soonestExpiryDays! <= 0)
+        ? (isDark ? const Color(0xFFFF8A80) : const Color(0xFFC62828))
+        : (isDark ? const Color(0xFFFFCC80) : const Color(0xFFB85D3B));
+
     return GestureDetector(
       onTap: () => _showRecipeDetails(item),
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: isFirst ? const Color(0xFFFFFBF9) : Colors.white,
+          color: isFirst
+              ? (isDark ? const Color(0xFF2D2025) : const Color(0xFFFFFBF9))
+              : AppColors.card,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isFirst
-                ? const Color(0xFFD88CA4)
+                ? (isDark ? const Color(0xFFA65874) : const Color(0xFFD88CA4))
                 : (hasUrgent
-                      ? const Color(0xFFE8B4A0)
-                      : const Color(0xFFF2DCE2)),
+                      ? (isDark
+                            ? const Color(0xFF8A5542)
+                            : const Color(0xFFE8B4A0))
+                      : AppColors.border),
             width: isFirst ? 1.5 : 1.0,
           ),
         ),
@@ -1040,12 +1225,12 @@ class _RecipesScreenState extends State<RecipesScreen> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF9E4263),
+                        color: AppColors.buttonBg,
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Text(
-                        'Zacznij od tego',
-                        style: TextStyle(
+                      child: Text(
+                        AppSettings.t('Zacznij od tego', 'Start here'),
+                        style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                           color: Colors.white,
@@ -1059,9 +1244,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: item.soonestExpiryDays! <= 0
-                            ? const Color(0xFFFDE8E8)
-                            : const Color(0xFFFFF3E6),
+                        color: urgentBg,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
@@ -1072,9 +1255,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: item.soonestExpiryDays! <= 0
-                              ? const Color(0xFFC62828)
-                              : const Color(0xFFB85D3B),
+                          color: urgentText,
                         ),
                       ),
                     ),
@@ -1113,35 +1294,35 @@ class _RecipesScreenState extends State<RecipesScreen> {
                     children: [
                       Text(
                         nazwa,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF3A262B),
+                          color: AppColors.text,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         ingredientsText,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: Color(0xFF5A4349),
+                          color: bodyText,
                           height: 1.35,
                         ),
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '$czas min · $porcje ${porcje == 1 ? 'porcja' : 'porcje'}',
-                        style: const TextStyle(
+                        '$czas min · ${_portionsLabel(porcje)}',
+                        style: TextStyle(
                           fontSize: 12,
-                          color: Color(0xFF8A7278),
+                          color: AppColors.subtext,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const Padding(
-                  padding: EdgeInsets.only(top: 6),
-                  child: Icon(Icons.chevron_right, color: Color(0xFF9E4263)),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Icon(Icons.chevron_right, color: AppColors.primary),
                 ),
               ],
             ),
@@ -1153,8 +1334,12 @@ class _RecipesScreenState extends State<RecipesScreen> {
 
   /// Karta przepisu "Brakuje tylko jednej rzeczy" (z Masz / Dokup)
   Widget _buildMissingOneCard(_MatchedRecipe item) {
+    final bool isDark = AppSettings.isDark;
+    final Color bodyText =
+        isDark ? const Color(0xFFD8C5CB) : const Color(0xFF5A4349);
+
     final recipe = item.data;
-    final String nazwa = recipe['nazwa'] ?? 'Przepis';
+    final String nazwa = recipe['nazwa'] ?? AppSettings.t('Przepis', 'Recipe');
     final String ikona = recipe['ikona'] ?? '🍽️';
     final String? zdjecieUrl = recipe['zdjecie_url'] as String?;
     final int czas = recipe['czas_min'] ?? 15;
@@ -1168,7 +1353,11 @@ class _RecipesScreenState extends State<RecipesScreen> {
       missing['klucz'],
       missing['nazwa'],
     );
-    final missingLabel = '$prettyMissing · ${missing['ilosc'] ?? '1'}';
+    final displayMissing = _displayIngredientName(
+      missing['klucz'],
+      missing['nazwa'],
+    );
+    final missingLabel = '$displayMissing · ${missing['ilosc'] ?? '1'}';
 
     return GestureDetector(
       onTap: () => _showRecipeDetails(item),
@@ -1176,9 +1365,9 @@ class _RecipesScreenState extends State<RecipesScreen> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.card,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFF2DCE2)),
+          border: Border.all(color: AppColors.border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1200,34 +1389,34 @@ class _RecipesScreenState extends State<RecipesScreen> {
                     children: [
                       Text(
                         nazwa,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF3A262B),
+                          color: AppColors.text,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '$czas min · $porcje ${porcje == 1 ? 'porcja' : 'porcje'}',
-                        style: const TextStyle(
+                        '$czas min · ${_portionsLabel(porcje)}',
+                        style: TextStyle(
                           fontSize: 12,
-                          color: Color(0xFF8A7278),
+                          color: AppColors.subtext,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: Color(0xFF9E4263)),
+                Icon(Icons.chevron_right, color: AppColors.primary),
               ],
             ),
             const SizedBox(height: 10),
             Text.rich(
               TextSpan(
-                style: const TextStyle(fontSize: 12, color: Color(0xFF5A4349)),
+                style: TextStyle(fontSize: 12, color: bodyText),
                 children: [
-                  const TextSpan(
-                    text: 'Masz: ',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                  TextSpan(
+                    text: AppSettings.t('Masz: ', 'Have: '),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   TextSpan(text: matchedText),
                 ],
@@ -1237,7 +1426,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: const Color(0xFFFBE9EE),
+                color: AppColors.softCard,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
@@ -1245,16 +1434,16 @@ class _RecipesScreenState extends State<RecipesScreen> {
                   Expanded(
                     child: Text.rich(
                       TextSpan(
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: Color(0xFF3A262B),
+                          color: AppColors.text,
                         ),
                         children: [
-                          const TextSpan(
-                            text: 'Dokup: ',
+                          TextSpan(
+                            text: AppSettings.t('Dokup: ', 'Buy: '),
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF9E4263),
+                              color: AppColors.primary,
                             ),
                           ),
                           TextSpan(text: missingLabel),
@@ -1276,12 +1465,13 @@ class _RecipesScreenState extends State<RecipesScreen> {
                         prettyMissing,
                         missing['ilosc'] ?? '1',
                         nazwa,
+                        displayLabel: displayMissing,
                       );
                     },
-                    child: const Text(
-                      '+ Do listy',
+                    child: Text(
+                      AppSettings.t('+ Do listy', '+ Add'),
                       style: TextStyle(
-                        color: Color(0xFF9E4263),
+                        color: AppColors.primary,
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
                       ),
@@ -1300,10 +1490,14 @@ class _RecipesScreenState extends State<RecipesScreen> {
   Widget _buildToBuySummaryCard(List toBuySummary) {
     if (toBuySummary.isEmpty) return const SizedBox.shrink();
 
+    final Color bodyText = AppSettings.isDark
+        ? const Color(0xFFD8C5CB)
+        : const Color(0xFF5A4349);
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBE9EE),
+        color: AppColors.softCard,
         borderRadius: BorderRadius.circular(22),
       ),
       child: Column(
@@ -1312,25 +1506,20 @@ class _RecipesScreenState extends State<RecipesScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Do dokupienia',
+              Text(
+                AppSettings.t('Do dokupienia', 'To buy'),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF3A262B),
+                  color: AppColors.text,
                 ),
               ),
               Text(
-                _pluralize(
-                  toBuySummary.length,
-                  'produkt',
-                  'produkty',
-                  'produktów',
-                ),
-                style: const TextStyle(
+                _productsCountLabel(toBuySummary.length),
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF9E4263),
+                  color: AppColors.primary,
                 ),
               ),
             ],
@@ -1341,7 +1530,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.card,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Row(
@@ -1351,20 +1540,23 @@ class _RecipesScreenState extends State<RecipesScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          item['nazwa'].toString(),
-                          style: const TextStyle(
+                          item['displayName'].toString(),
+                          style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF3A262B),
+                            color: AppColors.text,
                           ),
                         ),
                         Text(
-                          'Do: ${item['przepis']}',
+                          AppSettings.t(
+                            'Do: ${item['przepis']}',
+                            'For: ${item['przepis']}',
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
-                            color: Color(0xFF8A7278),
+                            color: AppColors.subtext,
                           ),
                         ),
                       ],
@@ -1372,10 +1564,10 @@ class _RecipesScreenState extends State<RecipesScreen> {
                   ),
                   Text(
                     item['ilosc'].toString(),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF5A4349),
+                      color: bodyText,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1384,18 +1576,19 @@ class _RecipesScreenState extends State<RecipesScreen> {
                       item['nazwa'].toString(),
                       item['ilosc'].toString(),
                       item['przepis'].toString(),
+                      displayLabel: item['displayName'].toString(),
                     ),
                     borderRadius: BorderRadius.circular(10),
                     child: Container(
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFBE9EE),
+                        color: AppColors.softCard,
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.add,
                         size: 18,
-                        color: Color(0xFF9E4263),
+                        color: AppColors.primary,
                       ),
                     ),
                   ),
@@ -1409,7 +1602,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
             height: 46,
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF9E4263),
+                backgroundColor: AppColors.buttonBg,
                 foregroundColor: Colors.white,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
@@ -1419,7 +1612,9 @@ class _RecipesScreenState extends State<RecipesScreen> {
               onPressed: () => _addAllMissingToShoppingList(toBuySummary),
               icon: const Icon(Icons.add, size: 18),
               label: Text(
-                'Dodaj ${_pluralize(toBuySummary.length, 'produkt', 'produkty', 'produktów')} do listy zakupów',
+                AppSettings.isEnglish
+                    ? 'Add ${_productsCountLabel(toBuySummary.length)} to shopping list'
+                    : 'Dodaj ${_productsCountLabel(toBuySummary.length)} do listy zakupów',
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
@@ -1437,14 +1632,14 @@ class _RecipesScreenState extends State<RecipesScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFF2E2E6)),
+        border: Border.all(color: AppColors.border),
       ),
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: const TextStyle(color: Color(0xFF9E7F87), fontSize: 13),
+        style: TextStyle(color: AppColors.subtext, fontSize: 13),
       ),
     );
   }
@@ -1463,7 +1658,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
         height: height,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: const Color(0xFFFCEFF3),
+          color: AppColors.softCard,
           borderRadius: BorderRadius.circular(borderRadius),
         ),
         child: Text(fallbackEmoji, style: TextStyle(fontSize: emojiSize)),
@@ -1483,13 +1678,13 @@ class _RecipesScreenState extends State<RecipesScreen> {
             width: width,
             height: height,
             alignment: Alignment.center,
-            color: const Color(0xFFFCEFF3),
-            child: const SizedBox(
+            color: AppColors.softCard,
+            child: SizedBox(
               width: 18,
               height: 18,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: Color(0xFF9E4263),
+                color: AppColors.primary,
               ),
             ),
           );
@@ -1499,7 +1694,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
             width: width,
             height: height,
             alignment: Alignment.center,
-            color: const Color(0xFFFCEFF3),
+            color: AppColors.softCard,
             child: Text(fallbackEmoji, style: TextStyle(fontSize: emojiSize)),
           );
         },

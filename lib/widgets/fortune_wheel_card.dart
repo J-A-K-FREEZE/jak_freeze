@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../helpers/app_settings.dart';
+
 class FortuneWheelCard extends StatefulWidget {
   final List recipes;
   final int readyCount;
@@ -92,7 +94,12 @@ class _FortuneWheelCardState extends State<FortuneWheelCard>
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Wylosowano: ${winner['nazwa']}!'),
+          content: Text(
+            AppSettings.t(
+              'Wylosowano: ${winner['nazwa']}!',
+              'Picked: ${winner['nazwa']}!',
+            ),
+          ),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -103,6 +110,10 @@ class _FortuneWheelCardState extends State<FortuneWheelCard>
 
   @override
   Widget build(BuildContext context) {
+    final bool isDark = AppSettings.isDark;
+    final Color ringColor =
+        isDark ? const Color(0xFF6B4251) : const Color(0xFFEBD0D9);
+
     final pool = widget.recipes.take(6).toList();
     final totalShown = pool.length;
 
@@ -110,41 +121,47 @@ class _FortuneWheelCardState extends State<FortuneWheelCard>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // --- NAGŁÓWEK NAD KARTĄ ---
-        const Text(
-          'Nie wiesz? Zakręć!',
+        Text(
+          AppSettings.t('Nie wiesz? Zakręć!', "Can't decide? Spin!"),
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.bold,
-            color: Color(0xFF3A262B),
+            color: AppColors.text,
           ),
         ),
         const SizedBox(height: 4),
         Text(
-          'Koło fortuny wybierze za Ciebie jeden ze wszystkich $totalShown przepisów z tego ekranu.',
-          style: const TextStyle(
+          AppSettings.t(
+            'Koło fortuny wybierze za Ciebie jeden ze wszystkich $totalShown przepisów z tego ekranu.',
+            'The wheel will pick one of the $totalShown recipes on this screen for you.',
+          ),
+          style: TextStyle(
             fontSize: 13,
-            color: Color(0xFF8A7278),
+            color: AppColors.subtext,
             height: 1.35,
           ),
         ),
         const SizedBox(height: 14),
 
-        // --- BIAŁA KARTA Z KOŁEM ---
+        // --- KARTA Z KOŁEM ---
         Container(
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 18),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.card,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFFF2DCE2), width: 1.2),
+            border: Border.all(color: AppColors.border, width: 1.2),
           ),
           child: pool.length < 2
-              ? const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 20),
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
                   child: Text(
-                    'Potrzebujesz co najmniej 2 dopasowanych przepisów, aby zakręcić kołem.',
+                    AppSettings.t(
+                      'Potrzebujesz co najmniej 2 dopasowanych przepisów, aby zakręcić kołem.',
+                      'You need at least 2 matching recipes to spin the wheel.',
+                    ),
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, color: Color(0xFF8A7278)),
+                    style: TextStyle(fontSize: 13, color: AppColors.subtext),
                   ),
                 )
               : Column(
@@ -170,6 +187,10 @@ class _FortuneWheelCardState extends State<FortuneWheelCard>
                                     )
                                     .toList(),
                                 rotationAngle: _currentAngle,
+                                isDark: isDark,
+                                textColor: AppColors.text,
+                                ringColor: ringColor,
+                                borderColor: AppColors.card,
                               ),
                             ),
                           ),
@@ -178,7 +199,7 @@ class _FortuneWheelCardState extends State<FortuneWheelCard>
                             top: 2,
                             child: CustomPaint(
                               size: const Size(22, 24),
-                              painter: _PointerPainter(),
+                              painter: _PointerPainter(color: AppColors.primary),
                             ),
                           ),
                           // Środkowe kółko z ikoną losowania
@@ -190,23 +211,25 @@ class _FortuneWheelCardState extends State<FortuneWheelCard>
                                 width: 48,
                                 height: 48,
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                                  color: AppColors.card,
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                    color: const Color(0xFFEBD0D9),
+                                    color: ringColor,
                                     width: 1.8,
                                   ),
-                                  boxShadow: const [
+                                  boxShadow: [
                                     BoxShadow(
-                                      color: Color(0x14000000),
+                                      color: isDark
+                                          ? const Color(0x40000000)
+                                          : const Color(0x14000000),
                                       blurRadius: 6,
-                                      offset: Offset(0, 2),
+                                      offset: const Offset(0, 2),
                                     ),
                                   ],
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.shuffle,
-                                  color: Color(0xFF9E4263),
+                                  color: AppColors.primary,
                                   size: 20,
                                 ),
                               ),
@@ -221,17 +244,23 @@ class _FortuneWheelCardState extends State<FortuneWheelCard>
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.auto_awesome,
                           size: 16,
-                          color: Color(0xFF9E4263),
+                          color: AppColors.primary,
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          '${widget.readyCount} bez zakupów + ${widget.missingCount} z jednym zakupem',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF8A7278),
+                        Flexible(
+                          child: Text(
+                            AppSettings.t(
+                              '${widget.readyCount} bez zakupów + ${widget.missingCount} z jednym zakupem',
+                              '${widget.readyCount} no shopping + ${widget.missingCount} missing one',
+                            ),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.subtext,
+                            ),
                           ),
                         ),
                       ],
@@ -244,7 +273,7 @@ class _FortuneWheelCardState extends State<FortuneWheelCard>
                       height: 48,
                       child: ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF9E4263),
+                          backgroundColor: AppColors.buttonBg,
                           foregroundColor: Colors.white,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
@@ -254,7 +283,12 @@ class _FortuneWheelCardState extends State<FortuneWheelCard>
                         onPressed: _isSpinning ? null : () => _spin(pool),
                         icon: const Icon(Icons.shuffle, size: 18),
                         label: Text(
-                          _isSpinning ? 'Losuję...' : 'Wylosuj przepis',
+                          _isSpinning
+                              ? AppSettings.t('Losuję...', 'Spinning...')
+                              : AppSettings.t(
+                                  'Wylosuj przepis',
+                                  'Pick a recipe',
+                                ),
                           style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
@@ -273,10 +307,21 @@ class _FortuneWheelCardState extends State<FortuneWheelCard>
 class _FortuneWheelPainter extends CustomPainter {
   final List<String> labels;
   final double rotationAngle;
+  final bool isDark;
+  final Color textColor;
+  final Color ringColor;
+  final Color borderColor;
 
-  _FortuneWheelPainter({required this.labels, required this.rotationAngle});
+  _FortuneWheelPainter({
+    required this.labels,
+    required this.rotationAngle,
+    required this.isDark,
+    required this.textColor,
+    required this.ringColor,
+    required this.borderColor,
+  });
 
-  static const _sliceColors = [
+  static const _lightSliceColors = [
     Color(0xFFF6D5DF), // pastelowy róż
     Color(0xFFFAF0F3), // bardzo jasny róż
     Color(0xFFECA8BE), // mocniejszy róż
@@ -285,8 +330,18 @@ class _FortuneWheelPainter extends CustomPainter {
     Color(0xFFF2C6D5), // dodatkowy róż przy 6 wycinkach
   ];
 
+  static const _darkSliceColors = [
+    Color(0xFF4A2B36),
+    Color(0xFF312227),
+    Color(0xFF5D3443),
+    Color(0xFF3E262E),
+    Color(0xFF42322D),
+    Color(0xFF522E3B),
+  ];
+
   @override
   void paint(Canvas canvas, Size size) {
+    final sliceColors = isDark ? _darkSliceColors : _lightSliceColors;
     final center = Offset(size.width / 2, size.height / 2);
     final outerRadius = size.width / 2;
     final sliceRadius = outerRadius - 6;
@@ -294,13 +349,13 @@ class _FortuneWheelPainter extends CustomPainter {
 
     // Zewnętrzny delikatny pierścień
     final outerRing = Paint()
-      ..color = const Color(0xFFEBD0D9)
+      ..color = ringColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
     canvas.drawCircle(center, outerRadius - 1, outerRing);
 
     final borderPaint = Paint()
-      ..color = Colors.white
+      ..color = borderColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5;
 
@@ -308,7 +363,7 @@ class _FortuneWheelPainter extends CustomPainter {
       final startAngle =
           -pi / 2 - sliceAngle / 2 + i * sliceAngle + rotationAngle;
       final paint = Paint()
-        ..color = _sliceColors[i % _sliceColors.length]
+        ..color = sliceColors[i % sliceColors.length]
         ..style = PaintingStyle.fill;
 
       canvas.drawArc(
@@ -337,8 +392,8 @@ class _FortuneWheelPainter extends CustomPainter {
       final textPainter = TextPainter(
         text: TextSpan(
           text: labels[i],
-          style: const TextStyle(
-            color: Color(0xFF3A262B),
+          style: TextStyle(
+            color: textColor,
             fontSize: 10.5,
             fontWeight: FontWeight.w700,
             height: 1.2,
@@ -361,13 +416,21 @@ class _FortuneWheelPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _FortuneWheelPainter oldDelegate) =>
       oldDelegate.rotationAngle != rotationAngle ||
-      oldDelegate.labels != labels;
+      oldDelegate.labels != labels ||
+      oldDelegate.isDark != isDark ||
+      oldDelegate.textColor != textColor ||
+      oldDelegate.ringColor != ringColor ||
+      oldDelegate.borderColor != borderColor;
 }
 
 class _PointerPainter extends CustomPainter {
+  final Color color;
+
+  const _PointerPainter({required this.color});
+
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = const Color(0xFF9E4263);
+    final paint = Paint()..color = color;
     final path = Path()
       ..moveTo(0, 0)
       ..lineTo(size.width, 0)
@@ -377,5 +440,6 @@ class _PointerPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _PointerPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _PointerPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

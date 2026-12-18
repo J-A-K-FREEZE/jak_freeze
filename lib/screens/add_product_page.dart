@@ -1,8 +1,11 @@
-import 'package:flutter/material.dart';
-import 'scanner_screen.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import '../helpers/product_helpers.dart';
 import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../helpers/app_settings.dart';
+import '../helpers/product_helpers.dart';
+import 'profile_screen.dart';
+import 'scanner_screen.dart';
 
 class AddProductPage extends StatefulWidget {
   const AddProductPage({
@@ -14,6 +17,7 @@ class AddProductPage extends StatefulWidget {
   final String title;
   final String? initialName;
   final String? initialAmount;
+
   @override
   State<AddProductPage> createState() => _AddProductPageState();
 }
@@ -45,10 +49,10 @@ class _AddProductPageState extends State<AddProductPage> {
   bool _isSaving = false;
 
   List _searchResults = [];
-bool _isSearching = false;
-Timer? _debounce;
+  bool _isSearching = false;
+  Timer? _debounce;
 
-@override
+  @override
   void initState() {
     super.initState();
     if (widget.initialName != null && widget.initialName!.trim().isNotEmpty) {
@@ -79,6 +83,30 @@ Timer? _debounce;
     }
   }
 
+  String _translateCategory(String cat) {
+    switch (cat) {
+      case 'Nabiał':
+        return AppSettings.t('Nabiał', 'Dairy');
+      case 'Warzywa':
+        return AppSettings.t('Warzywa', 'Vegetables');
+      case 'Owoce':
+        return AppSettings.t('Owoce', 'Fruits');
+      case 'Mięso i ryby':
+        return AppSettings.t('Mięso i ryby', 'Meat & fish');
+      case 'Pieczywo':
+        return AppSettings.t('Pieczywo', 'Bakery');
+      case 'Napoje':
+        return AppSettings.t('Napoje', 'Drinks');
+      default:
+        return AppSettings.t('Inne', 'Other');
+    }
+  }
+
+  String _translateUnit(String unit) {
+    if (unit == 'szt.') return AppSettings.t('szt.', 'pcs');
+    return unit;
+  }
+
   String _guessCategory(String name) {
     final lower = name.toLowerCase();
     if (lower.contains('mlek') || lower.contains('ser') || lower.contains('jogurt') || lower.contains('masł') || lower.contains('kefir') || lower.contains('śmietan') || lower.contains('twaróg') || lower.contains('jajk')) {
@@ -102,30 +130,31 @@ Timer? _debounce;
     return 'Inne';
   }
 
-void _onSearchChanged(String query) {
-  _debounce?.cancel();
-  if (query.trim().length < 2) {
-    setState(() {
-      _searchResults = [];
-      _isSearching = false;
-    });
-    return;
-  }
-
-  setState(() => _isSearching = true);
-  _debounce = Timer(const Duration(milliseconds: 500), () async {
-    final results = await searchProductsByName(query);
-    if (mounted) {
+  void _onSearchChanged(String query) {
+    _debounce?.cancel();
+    if (query.trim().length < 2) {
       setState(() {
-        _searchResults = results;
+        _searchResults = [];
         _isSearching = false;
       });
+      return;
     }
-  });
-}
+
+    setState(() => _isSearching = true);
+    _debounce = Timer(const Duration(milliseconds: 500), () async {
+      final results = await searchProductsByName(query);
+      if (mounted) {
+        setState(() {
+          _searchResults = results;
+          _isSearching = false;
+        });
+      }
+    });
+  }
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _searchController.dispose();
     _nameController.dispose();
     _kcalController.dispose();
@@ -134,7 +163,7 @@ void _onSearchChanged(String query) {
   }
 
   String _formatDate(DateTime? date) {
-    if (date == null) return 'dd.mm.rrrr';
+    if (date == null) return AppSettings.t('dd.mm.rrrr', 'dd.mm.yyyy');
     final d = date.day.toString().padLeft(2, '0');
     final m = date.month.toString().padLeft(2, '0');
     return '$d.$m.${date.year}';
@@ -153,8 +182,8 @@ void _onSearchChanged(String query) {
       });
     }
   }
-  
-Future<void> _scanBarcode() async {
+
+  Future<void> _scanBarcode() async {
     String? res = await Navigator.push(
       context,
       MaterialPageRoute(
@@ -174,8 +203,13 @@ Future<void> _scanBarcode() async {
       } else {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Nie znaleziono w bazie – wpisz dane ręcznie.'),
+            SnackBar(
+              content: Text(
+                AppSettings.t(
+                  'Nie znaleziono w bazie – wpisz dane ręcznie.',
+                  'Not found in database – enter details manually.',
+                ),
+              ),
             ),
           );
         }
@@ -183,12 +217,15 @@ Future<void> _scanBarcode() async {
     }
   }
 
-
   Future<void> _saveProduct() async {
     final nazwa = _nameController.text.trim();
     if (nazwa.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Wpisz nazwę produktu.')),
+        SnackBar(
+          content: Text(
+            AppSettings.t('Wpisz nazwę produktu.', 'Enter a product name.'),
+          ),
+        ),
       );
       return;
     }
@@ -215,14 +252,23 @@ Future<void> _scanBarcode() async {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Dodano $nazwa do lodówki!')),
+          SnackBar(
+            content: Text(
+              AppSettings.t(
+                'Dodano $nazwa do lodówki!',
+                'Added $nazwa to your fridge!',
+              ),
+            ),
+          ),
         );
         Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Błąd zapisu: $e')),
+          SnackBar(
+            content: Text('${AppSettings.t('Błąd zapisu', 'Save error')}: $e'),
+          ),
         );
       }
     } finally {
@@ -237,27 +283,33 @@ Future<void> _scanBarcode() async {
   }) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: Color(0xFFB59BA2), fontSize: 15),
+      hintStyle: TextStyle(color: AppColors.subtext, fontSize: 15),
       prefixIcon: prefixIcon,
       suffix: suffix,
       filled: true,
-      fillColor: Colors.white,
+      fillColor: AppColors.inputBg,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Color(0xFFECDCE0), width: 1.2),
+        borderSide: BorderSide(color: AppColors.border, width: 1.2),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Color(0xFF9E4263), width: 1.5),
+        borderSide: BorderSide(color: AppColors.primary, width: 1.5),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    final initial = (user?.displayName?.isNotEmpty == true
+            ? user!.displayName![0]
+            : (user?.email?.isNotEmpty == true ? user!.email![0] : 'A'))
+        .toUpperCase();
+
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF8F6),
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
@@ -265,32 +317,42 @@ Future<void> _scanBarcode() async {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // --- GÓRNY PASEK (J.A.K. Freeze + Avatar) ---
-              const Row(
+              Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.eco_outlined, color: Color(0xFF9E4263), size: 20),
-                      SizedBox(width: 6),
+                      Icon(Icons.eco_outlined, color: AppColors.primary, size: 20),
+                      const SizedBox(width: 6),
                       Text(
                         'J.A.K. Freeze',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF9E4263),
+                          color: AppColors.primary,
                         ),
                       ),
                     ],
                   ),
-                  CircleAvatar(
-                    radius: 16,
-                    backgroundColor: Color(0xFFF3D4DE),
-                    child: Text(
-                      'A',
-                      style: TextStyle(
-                        color: Color(0xFF9E4263),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
+                  InkWell(
+                    onTap: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const ProfileScreen()),
+                      );
+                      if (mounted) setState(() {});
+                    },
+                    borderRadius: BorderRadius.circular(20),
+                    child: CircleAvatar(
+                      radius: 16,
+                      backgroundColor: AppColors.avatarBg,
+                      child: Text(
+                        initial,
+                        style: TextStyle(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
                       ),
                     ),
                   ),
@@ -302,17 +364,17 @@ Future<void> _scanBarcode() async {
               InkWell(
                 onTap: () => Navigator.pop(context),
                 borderRadius: BorderRadius.circular(8),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 4),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.chevron_left, color: Color(0xFF9E4263), size: 20),
-                      SizedBox(width: 2),
+                      Icon(Icons.chevron_left, color: AppColors.primary, size: 20),
+                      const SizedBox(width: 2),
                       Text(
-                        'Moja lodówka',
+                        AppSettings.t('Moja lodówka', 'My fridge'),
                         style: TextStyle(
-                          color: Color(0xFF9E4263),
+                          color: AppColors.primary,
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                         ),
@@ -324,18 +386,21 @@ Future<void> _scanBarcode() async {
               const SizedBox(height: 8),
 
               // --- TYTUŁ ---
-              const Text(
-                'Dodaj produkt',
+              Text(
+                AppSettings.t('Dodaj produkt', 'Add product'),
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF3A262B),
+                  color: AppColors.text,
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
-                'Zeskanuj kod lub wpisz nazwę produktu.',
-                style: TextStyle(fontSize: 14, color: Color(0xFF8A7278)),
+              Text(
+                AppSettings.t(
+                  'Zeskanuj kod lub wpisz nazwę produktu.',
+                  'Scan a barcode or enter a product name.',
+                ),
+                style: TextStyle(fontSize: 14, color: AppColors.subtext),
               ),
               const SizedBox(height: 18),
 
@@ -346,9 +411,9 @@ Future<void> _scanBarcode() async {
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFBE9EE),
+                    color: AppColors.softCard,
                     borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: const Color(0xFFF2D0DC), width: 1.2),
+                    border: Border.all(color: AppColors.border, width: 1.2),
                   ),
                   child: Row(
                     children: [
@@ -356,34 +421,37 @@ Future<void> _scanBarcode() async {
                         width: 48,
                         height: 48,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF5D5E0),
+                          color: AppColors.avatarBg,
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.qr_code_scanner,
-                          color: Color(0xFF9E4263),
+                          color: AppColors.primary,
                           size: 26,
                         ),
                       ),
                       const SizedBox(width: 14),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Zeskanuj kod kreskowy',
+                              AppSettings.t('Zeskanuj kod kreskowy', 'Scan barcode'),
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF9E4263),
+                                color: AppColors.primary,
                               ),
                             ),
-                            SizedBox(height: 3),
+                            const SizedBox(height: 3),
                             Text(
-                              'Użyj aparatu — dane produktu uzupełnią się automatycznie.',
+                              AppSettings.t(
+                                'Użyj aparatu — dane produktu uzupełnią się automatycznie.',
+                                'Use your camera — product details will fill in automatically.',
+                              ),
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Color(0xFF7B6369),
+                                color: AppColors.subtext,
                                 height: 1.25,
                               ),
                             ),
@@ -391,7 +459,7 @@ Future<void> _scanBarcode() async {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      const Icon(Icons.chevron_right, color: Color(0xFF9E4263)),
+                      Icon(Icons.chevron_right, color: AppColors.primary),
                     ],
                   ),
                 ),
@@ -399,111 +467,115 @@ Future<void> _scanBarcode() async {
               const SizedBox(height: 18),
 
               // --- SEPARATOR ---
-              const Row(
+              Row(
                 children: [
-                  Expanded(child: Divider(color: Color(0xFFEADCE0))),
+                  Expanded(child: Divider(color: AppColors.border)),
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: Text(
-                      'lub dodaj ręcznie',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF9E7F87)),
+                      AppSettings.t('lub dodaj ręcznie', 'or add manually'),
+                      style: TextStyle(fontSize: 12, color: AppColors.subtext),
                     ),
                   ),
-                  Expanded(child: Divider(color: Color(0xFFEADCE0))),
+                  Expanded(child: Divider(color: AppColors.border)),
                 ],
               ),
               const SizedBox(height: 14),
 
               // --- WYSZUKAJ PRODUKT ---
-           const Text(
-             'Wyszukaj produkt',
-             style: TextStyle(
-               fontSize: 13,
-               fontWeight: FontWeight.w700,
-               color: Color(0xFF3A262B),
-             ),
-           ),
-           const SizedBox(height: 8),
-           TextField(
-             controller: _searchController,
-             onChanged: _onSearchChanged,
-             decoration: _inputDecoration(
-               hint: 'Wpisz nazwę, np. mleko',
-               prefixIcon: const Icon(Icons.search, color: Color(0xFF8A7278)),
-               suffix: _isSearching
-                   ? const SizedBox(
-                       width: 16,
-                       height: 16,
-                       child: CircularProgressIndicator(strokeWidth: 2),
-                     )
-                   : null,
-             ),
-           ),
-           if (_searchResults.isNotEmpty)
-             Container(
-               margin: const EdgeInsets.only(top: 6),
-               decoration: BoxDecoration(
-                 color: Colors.white,
-                 borderRadius: BorderRadius.circular(16),
-                 border: Border.all(color: const Color(0xFFECDCE0)),
-               ),
-               child: ListView.separated(
-                 shrinkWrap: true,
-                 physics: const NeverScrollableScrollPhysics(),
-                 itemCount: _searchResults.length,
-                 separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFF3E4E8)),
-                 itemBuilder: (context, index) {
-                   final item = _searchResults[index];
-                   final String name = item['name'] ?? '';
-                   final String brand = item['brand'] ?? '';
-                   final String title = brand.isNotEmpty ? '$name — $brand' : name;
+              Text(
+                AppSettings.t('Wyszukaj produkt', 'Search product'),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.text,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _searchController,
+                onChanged: _onSearchChanged,
+                style: TextStyle(color: AppColors.text),
+                decoration: _inputDecoration(
+                  hint: AppSettings.t('Wpisz nazwę, np. mleko', 'Enter name, e.g. milk'),
+                  prefixIcon: Icon(Icons.search, color: AppColors.subtext),
+                  suffix: _isSearching
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : null,
+                ),
+              ),
+              if (_searchResults.isNotEmpty)
+                Container(
+                  margin: const EdgeInsets.only(top: 6),
+                  decoration: BoxDecoration(
+                    color: AppColors.card,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: _searchResults.length,
+                    separatorBuilder: (_, __) => Divider(height: 1, color: AppColors.border),
+                    itemBuilder: (context, index) {
+                      final item = _searchResults[index];
+                      final String name = item['name'] ?? '';
+                      final String brand = item['brand'] ?? '';
+                      final String title = brand.isNotEmpty ? '$name — $brand' : name;
 
-                   return ListTile(
-                     dense: true,
-                     leading: Text(item['emoji'] ?? '🛒', style: const TextStyle(fontSize: 22)),
-                     title: Text(
-                       title,
-                       maxLines: 1,
-                       overflow: TextOverflow.ellipsis,
-                       style: const TextStyle(fontSize: 14, color: Color(0xFF3A262B)),
-                     ),
-                     subtitle: item['kcal'] != null
-                         ? Text('${item['kcal']} kcal / 100 g', style: const TextStyle(fontSize: 11))
-                         : null,
-                     onTap: () {
-                       setState(() {
-                         _nameController.text = title;
-                         if (item['kcal'] != null) {
-                           _kcalController.text = item['kcal'].toString();
-                         }
-                         productImage = item['image'];
-                         productEmoji = item['emoji'];
-                         _searchResults = [];
-                         _searchController.clear();
-                       });
-                     },
-                   );
-                 },
-               ),
-             ),
-           const SizedBox(height: 22),
+                      return ListTile(
+                        dense: true,
+                        leading: Text(item['emoji'] ?? '🛒', style: const TextStyle(fontSize: 22)),
+                        title: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 14, color: AppColors.text),
+                        ),
+                        subtitle: item['kcal'] != null
+                            ? Text(
+                                '${item['kcal']} kcal / 100 g',
+                                style: TextStyle(fontSize: 11, color: AppColors.subtext),
+                              )
+                            : null,
+                        onTap: () {
+                          setState(() {
+                            _nameController.text = title;
+                            if (item['kcal'] != null) {
+                              _kcalController.text = item['kcal'].toString();
+                            }
+                            productImage = item['image'];
+                            productEmoji = item['emoji'];
+                            _searchResults = [];
+                            _searchController.clear();
+                          });
+                        },
+                      );
+                    },
+                  ),
+                ),
+              const SizedBox(height: 22),
 
               // --- NAGŁÓWEK: DANE PRODUKTU + ETYKIETA ---
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'Dane produktu',
+                  Text(
+                    AppSettings.t('Dane produktu', 'Product details'),
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF3A262B),
+                      color: AppColors.text,
                     ),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFBE9EE),
+                      color: AppColors.softCard,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
@@ -512,15 +584,17 @@ Future<void> _scanBarcode() async {
                         Icon(
                           isScanned ? Icons.qr_code_scanner : Icons.edit_outlined,
                           size: 13,
-                          color: const Color(0xFF9E4263),
+                          color: AppColors.primary,
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          isScanned ? 'Skaner' : 'Ręcznie',
-                          style: const TextStyle(
+                          isScanned
+                              ? AppSettings.t('Skaner', 'Scanner')
+                              : AppSettings.t('Ręcznie', 'Manual'),
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF9E4263),
+                            color: AppColors.primary,
                           ),
                         ),
                       ],
@@ -531,37 +605,47 @@ Future<void> _scanBarcode() async {
               const SizedBox(height: 14),
 
               // --- NAZWA PRODUKTU ---
-              const Text(
-                'Nazwa produktu',
+              Text(
+                AppSettings.t('Nazwa produktu', 'Product name'),
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF3A262B),
+                  color: AppColors.text,
                 ),
               ),
               const SizedBox(height: 6),
               TextField(
                 controller: _nameController,
-                decoration: _inputDecoration(hint: 'Jogurt naturalny'),
+                style: TextStyle(color: AppColors.text),
+                decoration: _inputDecoration(
+                  hint: AppSettings.t('Jogurt naturalny', 'Plain yogurt'),
+                ),
               ),
               const SizedBox(height: 14),
 
               // --- KATEGORIA (do półek w lodówce) ---
-              const Text(
-                'Kategoria',
+              Text(
+                AppSettings.t('Kategoria', 'Category'),
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF3A262B),
+                  color: AppColors.text,
                 ),
               ),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
                 value: _selectedType,
-                icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF9E4263)),
-                decoration: _inputDecoration(hint: 'Wybierz kategorię'),
+                dropdownColor: AppColors.card,
+                style: TextStyle(color: AppColors.text, fontSize: 15),
+                icon: Icon(Icons.keyboard_arrow_down, color: AppColors.primary),
+                decoration: _inputDecoration(
+                  hint: AppSettings.t('Wybierz kategorię', 'Select category'),
+                ),
                 items: _productTypes.map((typ) {
-                  return DropdownMenuItem(value: typ, child: Text(typ));
+                  return DropdownMenuItem(
+                    value: typ,
+                    child: Text(_translateCategory(typ)),
+                  );
                 }).toList(),
                 onChanged: (val) {
                   if (val != null) setState(() => _selectedType = val);
@@ -570,35 +654,36 @@ Future<void> _scanBarcode() async {
               const SizedBox(height: 14),
 
               // --- WARTOŚĆ ENERGETYCZNA ---
-              const Text(
-                'Wartość energetyczna',
+              Text(
+                AppSettings.t('Wartość energetyczna', 'Energy value'),
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF3A262B),
+                  color: AppColors.text,
                 ),
               ),
               const SizedBox(height: 6),
               TextField(
                 controller: _kcalController,
                 keyboardType: TextInputType.number,
+                style: TextStyle(color: AppColors.text),
                 decoration: _inputDecoration(
                   hint: '61',
-                  suffix: const Text(
+                  suffix: Text(
                     'kcal / 100 g',
-                    style: TextStyle(color: Color(0xFF8A7278), fontSize: 13),
+                    style: TextStyle(color: AppColors.subtext, fontSize: 13),
                   ),
                 ),
               ),
               const SizedBox(height: 14),
 
               // --- DATA WAŻNOŚCI ---
-              const Text(
-                'Data ważności',
+              Text(
+                AppSettings.t('Data ważności', 'Expiration date'),
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF3A262B),
+                  color: AppColors.text,
                 ),
               ),
               const SizedBox(height: 6),
@@ -608,9 +693,9 @@ Future<void> _scanBarcode() async {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.inputBg,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFECDCE0), width: 1.2),
+                    border: Border.all(color: AppColors.border, width: 1.2),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -619,14 +704,12 @@ Future<void> _scanBarcode() async {
                         _formatDate(_selectedDate),
                         style: TextStyle(
                           fontSize: 15,
-                          color: _selectedDate == null
-                              ? const Color(0xFFB59BA2)
-                              : const Color(0xFF3A262B),
+                          color: _selectedDate == null ? AppColors.subtext : AppColors.text,
                         ),
                       ),
-                      const Icon(
+                      Icon(
                         Icons.calendar_today_outlined,
-                        color: Color(0xFF9E4263),
+                        color: AppColors.primary,
                         size: 20,
                       ),
                     ],
@@ -642,18 +725,19 @@ Future<void> _scanBarcode() async {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Ilość',
+                        Text(
+                          AppSettings.t('Ilość', 'Amount'),
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF3A262B),
+                            color: AppColors.text,
                           ),
                         ),
                         const SizedBox(height: 6),
                         TextField(
                           controller: _amountController,
                           keyboardType: TextInputType.number,
+                          style: TextStyle(color: AppColors.text),
                           decoration: _inputDecoration(hint: '150'),
                         ),
                       ],
@@ -664,24 +748,29 @@ Future<void> _scanBarcode() async {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Jednostka',
+                        Text(
+                          AppSettings.t('Jednostka', 'Unit'),
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF3A262B),
+                            color: AppColors.text,
                           ),
                         ),
                         const SizedBox(height: 6),
                         DropdownButtonFormField<String>(
                           value: _selectedUnit,
-                          icon: const Icon(
+                          dropdownColor: AppColors.card,
+                          style: TextStyle(color: AppColors.text, fontSize: 15),
+                          icon: Icon(
                             Icons.keyboard_arrow_down,
-                            color: Color(0xFF9E4263),
+                            color: AppColors.primary,
                           ),
                           decoration: _inputDecoration(hint: 'g'),
                           items: _units.map((u) {
-                            return DropdownMenuItem(value: u, child: Text(u));
+                            return DropdownMenuItem(
+                              value: u,
+                              child: Text(_translateUnit(u)),
+                            );
                           }).toList(),
                           onChanged: (val) {
                             if (val != null) setState(() => _selectedUnit = val);
@@ -700,7 +789,7 @@ Future<void> _scanBarcode() async {
                 height: 52,
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF9E4263),
+                    backgroundColor: AppColors.buttonBg,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
@@ -718,17 +807,20 @@ Future<void> _scanBarcode() async {
                           ),
                         )
                       : const Icon(Icons.add, size: 22),
-                  label: const Text(
-                    'Dodaj do lodówki',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  label: Text(
+                    AppSettings.t('Dodaj do lodówki', 'Add to fridge'),
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                   ),
                 ),
               ),
               const SizedBox(height: 10),
-              const Center(
+              Center(
                 child: Text(
-                  'Wszystko gotowe? Czas schować coś dobrego.',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF9E7F87)),
+                  AppSettings.t(
+                    'Wszystko gotowe? Czas schować coś dobrego.',
+                    'All set? Time to store something good.',
+                  ),
+                  style: TextStyle(fontSize: 12, color: AppColors.subtext),
                 ),
               ),
             ],

@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import '../helpers/app_settings.dart';
+
 class WeatherRecipesCard extends StatefulWidget {
   final List readyRecipes;
   final List missingOneRecipes;
@@ -27,6 +29,23 @@ class _WeatherRecipesCardState extends State<WeatherRecipesCard> {
   void initState() {
     super.initState();
     _fetchWeather();
+  }
+
+  String _localizedWeatherDesc(String desc) {
+    switch (desc) {
+      case 'słonecznie':
+        return AppSettings.t('słonecznie', 'sunny');
+      case 'częściowo pochmurno':
+        return AppSettings.t('częściowo pochmurno', 'partly cloudy');
+      case 'deszczowo':
+        return AppSettings.t('deszczowo', 'rainy');
+      case 'śnieżnie':
+        return AppSettings.t('śnieżnie', 'snowy');
+      case 'przelotne opady':
+        return AppSettings.t('przelotne opady', 'showers');
+      default:
+        return AppSettings.t('pochmurno', 'cloudy');
+    }
   }
 
   /// Pobiera aktualną pogodę z darmowego API Open-Meteo (bez klucza API)
@@ -77,6 +96,12 @@ class _WeatherRecipesCardState extends State<WeatherRecipesCard> {
 
   @override
   Widget build(BuildContext context) {
+    final bool isDark = AppSettings.isDark;
+    final Color weatherIconColor =
+        isDark ? const Color(0xFFD8B7C2) : const Color(0xFF7B5B63);
+    final Color liveLabelColor =
+        isDark ? AppColors.primary : const Color(0xFFA25A71);
+
     final bool preferWarm = _temperature <= 15;
 
     final readyMatches = widget.readyRecipes
@@ -96,39 +121,42 @@ class _WeatherRecipesCardState extends State<WeatherRecipesCard> {
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFFFCEFF3),
+        color: AppColors.softCard,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFF3DAE2), width: 1.2),
+        border: Border.all(color: AppColors.border, width: 1.2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // --- TYTUŁ NA CAŁĄ SZEROKOŚĆ ---
-          const Text(
-            'Proponowane przepisy na dziś ze względu na pogodę',
+          Text(
+            AppSettings.t(
+              'Proponowane przepisy na dziś ze względu na pogodę',
+              "Suggested recipes for today's weather",
+            ),
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: Color(0xFF3A262B),
+              color: AppColors.text,
               height: 1.25,
             ),
           ),
           const SizedBox(height: 14),
 
-          // --- WIERSZ Z POGODĄ (BIAŁY KWADRAT + TEMPERATURA) ---
+          // --- WIERSZ Z POGODĄ ---
           Row(
             children: [
               Container(
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.card,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(
                   _weatherIcon,
                   size: 26,
-                  color: const Color(0xFF7B5B63),
+                  color: weatherIconColor,
                 ),
               ),
               const SizedBox(width: 12),
@@ -137,21 +165,27 @@ class _WeatherRecipesCardState extends State<WeatherRecipesCard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '$_temperature°C · $_weatherDesc',
-                      style: const TextStyle(
+                      '$_temperature°C · ${_localizedWeatherDesc(_weatherDesc)}',
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF3A262B),
+                        color: AppColors.text,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       _weatherLoaded
-                          ? 'Aktualna pogoda · na żywo'
-                          : 'Przykładowa pogoda · bez lokalizacji',
-                      style: const TextStyle(
+                          ? AppSettings.t(
+                              'Aktualna pogoda · na żywo',
+                              'Current weather · live',
+                            )
+                          : AppSettings.t(
+                              'Przykładowa pogoda · bez lokalizacji',
+                              'Sample weather · no location',
+                            ),
+                      style: TextStyle(
                         fontSize: 12,
-                        color: Color(0xFFA25A71),
+                        color: liveLabelColor,
                       ),
                     ),
                   ],
@@ -164,11 +198,17 @@ class _WeatherRecipesCardState extends State<WeatherRecipesCard> {
           // --- OPIS ---
           Text(
             preferWarm
-                ? 'Na chłodniejszy dzień: coś ciepłego i rozgrzewającego.${fromFridgeOnly ? ' Oba pomysły zrobisz bez zakupów.' : ''}'
-                : 'Na cieplejszy dzień: coś lekkiego i orzeźwiającego.${fromFridgeOnly ? ' Oba pomysły zrobisz bez zakupów.' : ''}',
-            style: const TextStyle(
+                ? AppSettings.t(
+                    'Na chłodniejszy dzień: coś ciepłego i rozgrzewającego.${fromFridgeOnly ? ' Oba pomysły zrobisz bez zakupów.' : ''}',
+                    'For a cooler day: something warm and comforting.${fromFridgeOnly ? ' You can make both without shopping.' : ''}',
+                  )
+                : AppSettings.t(
+                    'Na cieplejszy dzień: coś lekkiego i orzeźwiającego.${fromFridgeOnly ? ' Oba pomysły zrobisz bez zakupów.' : ''}',
+                    'For a warmer day: something light and refreshing.${fromFridgeOnly ? ' You can make both without shopping.' : ''}',
+                  ),
+            style: TextStyle(
               fontSize: 13,
-              color: Color(0xFF7B6369),
+              color: AppColors.subtext,
               height: 1.35,
             ),
           ),
@@ -176,16 +216,19 @@ class _WeatherRecipesCardState extends State<WeatherRecipesCard> {
 
           // --- KAFELKI PRZEPISÓW ---
           if (suggestions.isEmpty)
-            const Text(
-              'Dodaj więcej produktów do lodówki, aby dobrać przepisy do pogody.',
-              style: TextStyle(fontSize: 12, color: Color(0xFF8A7278)),
+            Text(
+              AppSettings.t(
+                'Dodaj więcej produktów do lodówki, aby dobrać przepisy do pogody.',
+                'Add more items to your fridge to match recipes to the weather.',
+              ),
+              style: TextStyle(fontSize: 12, color: AppColors.subtext),
             )
           else
             ...suggestions.map((item) {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Material(
-                  color: Colors.white,
+                  color: AppColors.card,
                   borderRadius: BorderRadius.circular(16),
                   child: InkWell(
                     onTap: item['onTap'] as VoidCallback?,
@@ -197,10 +240,10 @@ class _WeatherRecipesCardState extends State<WeatherRecipesCard> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.restaurant,
                             size: 20,
-                            color: Color(0xFF9E4263),
+                            color: AppColors.primary,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -209,27 +252,27 @@ class _WeatherRecipesCardState extends State<WeatherRecipesCard> {
                               children: [
                                 Text(
                                   (item['nazwa'] ?? '').toString(),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.bold,
-                                    color: Color(0xFF3A262B),
+                                    color: AppColors.text,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   '${item['czas_min'] ?? 15} min',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
-                                    color: Color(0xFF8A7278),
+                                    color: AppColors.subtext,
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          const Icon(
+                          Icon(
                             Icons.chevron_right,
                             size: 18,
-                            color: Color(0xFF9E4263),
+                            color: AppColors.primary,
                           ),
                         ],
                       ),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../helpers/app_settings.dart';
+
 class RecipeQuizCard extends StatefulWidget {
   final List recipes;
 
@@ -57,44 +59,53 @@ class _RecipeQuizCardState extends State<RecipeQuizCard> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // --- NAGŁÓWEK NAD KARTĄ ---
-        const Text(
-          'Na co masz dziś ochotę?',
+        Text(
+          AppSettings.t(
+            'Na co masz dziś ochotę?',
+            'What are you in the mood for?',
+          ),
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.bold,
-            color: Color(0xFF3A262B),
+            color: AppColors.text,
           ),
         ),
         const SizedBox(height: 4),
-        const Text(
-          'Krótki test, lepsze dopasowanie. Zaznacz to, co pasuje do Twojego dnia.',
+        Text(
+          AppSettings.t(
+            'Krótki test, lepsze dopasowanie. Zaznacz to, co pasuje do Twojego dnia.',
+            'Quick quiz, better match. Pick what fits your day.',
+          ),
           style: TextStyle(
             fontSize: 13,
-            color: Color(0xFF8A7278),
+            color: AppColors.subtext,
             height: 1.35,
           ),
         ),
         const SizedBox(height: 14),
 
-        // --- BIAŁA KARTA Z QUIZEM ---
+        // --- KARTA Z QUIZEM ---
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.card,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFFF2DCE2), width: 1.2),
+            border: Border.all(color: AppColors.border, width: 1.2),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Pytanie 1
-              const Text(
-                'Jaki smak wybierasz?',
+              Text(
+                AppSettings.t(
+                  'Jaki smak wybierasz?',
+                  'What flavor are you craving?',
+                ),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF3A262B),
+                  color: AppColors.text,
                 ),
               ),
               const SizedBox(height: 10),
@@ -103,14 +114,14 @@ class _RecipeQuizCardState extends State<RecipeQuizCard> {
                 runSpacing: 8,
                 children: [
                   _buildOptionChip(
-                    label: 'Słone',
+                    label: AppSettings.t('Słone', 'Savory'),
                     selected: _taste == 'słone',
                     onTap: () => setState(() {
                       _taste = _taste == 'słone' ? null : 'słone';
                     }),
                   ),
                   _buildOptionChip(
-                    label: 'Słodkie',
+                    label: AppSettings.t('Słodkie', 'Sweet'),
                     selected: _taste == 'słodkie',
                     onTap: () => setState(() {
                       _taste = _taste == 'słodkie' ? null : 'słodkie';
@@ -121,12 +132,15 @@ class _RecipeQuizCardState extends State<RecipeQuizCard> {
               const SizedBox(height: 16),
 
               // Pytanie 2
-              const Text(
-                'Ile masz czasu?',
+              Text(
+                AppSettings.t(
+                  'Ile masz czasu?',
+                  'How much time do you have?',
+                ),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF3A262B),
+                  color: AppColors.text,
                 ),
               ),
               const SizedBox(height: 10),
@@ -135,14 +149,14 @@ class _RecipeQuizCardState extends State<RecipeQuizCard> {
                 runSpacing: 8,
                 children: [
                   _buildOptionChip(
-                    label: 'Do 15 min',
+                    label: AppSettings.t('Do 15 min', 'Up to 15 min'),
                     selected: _maxTime == 15,
                     onTap: () => setState(() {
                       _maxTime = _maxTime == 15 ? null : 15;
                     }),
                   ),
                   _buildOptionChip(
-                    label: 'Do 30 min',
+                    label: AppSettings.t('Do 30 min', 'Up to 30 min'),
                     selected: _maxTime == 30,
                     onTap: () => setState(() {
                       _maxTime = _maxTime == 30 ? null : 30;
@@ -153,12 +167,15 @@ class _RecipeQuizCardState extends State<RecipeQuizCard> {
               const SizedBox(height: 16),
 
               // Pytanie 3
-              const Text(
-                'Co jest dla Ciebie ważne?',
+              Text(
+                AppSettings.t(
+                  'Co jest dla Ciebie ważne?',
+                  'What matters to you?',
+                ),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF3A262B),
+                  color: AppColors.text,
                 ),
               ),
               const SizedBox(height: 10),
@@ -167,26 +184,32 @@ class _RecipeQuizCardState extends State<RecipeQuizCard> {
                 runSpacing: 8,
                 children: [
                   _buildOptionChip(
-                    label: 'Bez zakupów',
+                    label: AppSettings.t('Bez zakupów', 'No shopping'),
                     selected: _noShopping,
                     onTap: () => setState(() => _noShopping = !_noShopping),
                   ),
                   _buildOptionChip(
-                    label: 'Na ciepło',
+                    label: AppSettings.t('Na ciepło', 'Served warm'),
                     selected: _warm,
                     onTap: () => setState(() => _warm = !_warm),
                   ),
                   _buildOptionChip(
-                    label: 'Zużyć krótki termin',
+                    label: AppSettings.t(
+                      'Zużyć krótki termin',
+                      'Use expiring items',
+                    ),
                     selected: _urgent,
                     onTap: () => setState(() => _urgent = !_urgent),
                   ),
                 ],
               ),
               const SizedBox(height: 10),
-              const Text(
-                'Tutaj możesz zaznaczyć kilka odpowiedzi.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF8A7278)),
+              Text(
+                AppSettings.t(
+                  'Tutaj możesz zaznaczyć kilka odpowiedzi.',
+                  'You can select multiple options here.',
+                ),
+                style: TextStyle(fontSize: 12, color: AppColors.subtext),
               ),
               const SizedBox(height: 18),
 
@@ -196,7 +219,7 @@ class _RecipeQuizCardState extends State<RecipeQuizCard> {
                 height: 48,
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF9E4263),
+                    backgroundColor: AppColors.buttonBg,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
@@ -205,9 +228,15 @@ class _RecipeQuizCardState extends State<RecipeQuizCard> {
                   ),
                   onPressed: () => setState(() => _applied = true),
                   icon: const Icon(Icons.tune, size: 18),
-                  label: const Text(
-                    'Dopasuj przepisy do mnie',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  label: Text(
+                    AppSettings.t(
+                      'Dopasuj przepisy do mnie',
+                      'Match recipes for me',
+                    ),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
@@ -215,17 +244,24 @@ class _RecipeQuizCardState extends State<RecipeQuizCard> {
               // --- WYNIKI QUIZU ---
               if (_applied) ...[
                 const SizedBox(height: 16),
-                const Divider(height: 1, color: Color(0xFFF2E2E6)),
+                Divider(height: 1, color: AppColors.border),
                 const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Dopasowane przepisy (${results.length})',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF3A262B),
+                    Expanded(
+                      child: Text(
+                        AppSettings.t(
+                          'Dopasowane przepisy (${results.length})',
+                          'Matching recipes (${results.length})',
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.text,
+                        ),
                       ),
                     ),
                     TextButton(
@@ -238,12 +274,12 @@ class _RecipeQuizCardState extends State<RecipeQuizCard> {
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       onPressed: _resetFilters,
-                      child: const Text(
-                        'Wyczyść',
+                      child: Text(
+                        AppSettings.t('Wyczyść', 'Clear'),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF9E4263),
+                          color: AppColors.primary,
                         ),
                       ),
                     ),
@@ -251,16 +287,19 @@ class _RecipeQuizCardState extends State<RecipeQuizCard> {
                 ),
                 const SizedBox(height: 10),
                 if (results.isEmpty)
-                  const Text(
-                    'Brak przepisów spełniających wszystkie wybrane kryteria. Spróbuj odznaczyć część filtrów.',
-                    style: TextStyle(fontSize: 12, color: Color(0xFF8A7278)),
+                  Text(
+                    AppSettings.t(
+                      'Brak przepisów spełniających wszystkie wybrane kryteria. Spróbuj odznaczyć część filtrów.',
+                      'No recipes match all selected criteria. Try unchecking some filters.',
+                    ),
+                    style: TextStyle(fontSize: 12, color: AppColors.subtext),
                   )
                 else
                   ...results.map((item) {
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Material(
-                        color: const Color(0xFFFDF8F6),
+                        color: AppColors.bg,
                         borderRadius: BorderRadius.circular(14),
                         child: InkWell(
                           onTap: item['onTap'] as VoidCallback?,
@@ -273,15 +312,15 @@ class _RecipeQuizCardState extends State<RecipeQuizCard> {
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: const Color(0xFFF2E2E6),
+                                color: AppColors.border,
                               ),
                             ),
                             child: Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.restaurant,
                                   size: 18,
-                                  color: Color(0xFF9E4263),
+                                  color: AppColors.primary,
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
@@ -291,27 +330,27 @@ class _RecipeQuizCardState extends State<RecipeQuizCard> {
                                     children: [
                                       Text(
                                         (item['nazwa'] ?? '').toString(),
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 14,
                                           fontWeight: FontWeight.bold,
-                                          color: Color(0xFF3A262B),
+                                          color: AppColors.text,
                                         ),
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        '${item['czas_min'] ?? 15} min · ${item['bez_zakupow'] == true ? 'bez zakupów' : 'brakuje 1 składnika'}',
-                                        style: const TextStyle(
+                                        '${item['czas_min'] ?? 15} min · ${item['bez_zakupow'] == true ? AppSettings.t('bez zakupów', 'no shopping') : AppSettings.t('brakuje 1 składnika', 'missing 1 ingredient')}',
+                                        style: TextStyle(
                                           fontSize: 11,
-                                          color: Color(0xFF8A7278),
+                                          color: AppColors.subtext,
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
-                                const Icon(
+                                Icon(
                                   Icons.chevron_right,
                                   size: 18,
-                                  color: Color(0xFF9E4263),
+                                  color: AppColors.primary,
                                 ),
                               ],
                             ),
@@ -333,15 +372,21 @@ class _RecipeQuizCardState extends State<RecipeQuizCard> {
     required bool selected,
     required VoidCallback onTap,
   }) {
+    final bool isDark = AppSettings.isDark;
+    final Color unselectedText =
+        isDark ? const Color(0xFFD8C5CB) : const Color(0xFF5A4349);
+    final Color checkboxBorder =
+        isDark ? const Color(0xFF7D676E) : const Color(0xFFCBBBC0);
+
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFFCEFF3) : Colors.white,
+          color: selected ? AppColors.softCard : AppColors.card,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: selected ? const Color(0xFF9E4263) : const Color(0xFFE8DCE0),
+            color: selected ? AppColors.primary : AppColors.border,
             width: selected ? 1.3 : 1.0,
           ),
         ),
@@ -349,7 +394,7 @@ class _RecipeQuizCardState extends State<RecipeQuizCard> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (selected)
-              const Icon(Icons.check, size: 16, color: Color(0xFF9E4263))
+              Icon(Icons.check, size: 16, color: AppColors.primary)
             else
               Container(
                 width: 14,
@@ -357,7 +402,7 @@ class _RecipeQuizCardState extends State<RecipeQuizCard> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(4),
                   border: Border.all(
-                    color: const Color(0xFFCBBBC0),
+                    color: checkboxBorder,
                     width: 1.3,
                   ),
                 ),
@@ -368,9 +413,7 @@ class _RecipeQuizCardState extends State<RecipeQuizCard> {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                color: selected
-                    ? const Color(0xFF9E4263)
-                    : const Color(0xFF5A4349),
+                color: selected ? AppColors.primary : unselectedText,
               ),
             ),
           ],

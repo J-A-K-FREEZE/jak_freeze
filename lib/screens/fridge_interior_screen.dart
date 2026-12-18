@@ -1,13 +1,50 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../helpers/app_settings.dart';
 import '../helpers/product_helpers.dart';
+import 'profile_screen.dart';
 
-class FridgeInteriorScreen extends StatelessWidget {
+class FridgeInteriorScreen extends StatefulWidget {
   const FridgeInteriorScreen({super.key});
 
+  @override
+  State<FridgeInteriorScreen> createState() => _FridgeInteriorScreenState();
+}
+
+class _FridgeInteriorScreenState extends State<FridgeInteriorScreen> {
+  String _translateCategory(String cat) {
+    switch (cat) {
+      case 'Nabiał':
+        return AppSettings.t('Nabiał', 'Dairy');
+      case 'Warzywa':
+        return AppSettings.t('Warzywa', 'Vegetables');
+      case 'Owoce':
+        return AppSettings.t('Owoce', 'Fruits');
+      case 'Mięso i ryby':
+        return AppSettings.t('Mięso i ryby', 'Meat & fish');
+      case 'Pieczywo':
+        return AppSettings.t('Pieczywo', 'Bakery');
+      case 'Napoje':
+        return AppSettings.t('Napoje', 'Drinks');
+      default:
+        return AppSettings.t('Inne', 'Other');
+    }
+  }
+
+  String _translateUnit(String unit) {
+    if (unit == 'szt.') return AppSettings.t('szt.', 'pcs');
+    return unit;
+  }
+
   Map<String, dynamic> _getExpirationBadge(Timestamp? timestamp) {
+    final bool isDark = AppSettings.isDark;
+
     if (timestamp == null) {
-      return {'hasDate': false, 'text': 'Nie podano daty'};
+      return {
+        'hasDate': false,
+        'text': AppSettings.t('Nie podano daty', 'No date provided'),
+      };
     }
 
     final now = DateTime.now();
@@ -19,30 +56,30 @@ class FridgeInteriorScreen extends StatelessWidget {
     if (diff < 0) {
       return {
         'hasDate': true,
-        'text': '• Po terminie',
-        'bgColor': const Color(0xFFFDE8EC),
-        'textColor': const Color(0xFFB3261E),
+        'text': AppSettings.t('• Po terminie', '• Expired'),
+        'bgColor': isDark ? const Color(0xFF421F26) : const Color(0xFFFDE8EC),
+        'textColor': isDark ? const Color(0xFFFF8A80) : const Color(0xFFB3261E),
       };
     } else if (diff == 0) {
       return {
         'hasDate': true,
-        'text': '• Termin: dzisiaj',
-        'bgColor': const Color(0xFFFFEFE0),
-        'textColor': const Color(0xFFD84315),
+        'text': AppSettings.t('• Termin: dzisiaj', '• Expires: today'),
+        'bgColor': isDark ? const Color(0xFF42291A) : const Color(0xFFFFEFE0),
+        'textColor': isDark ? const Color(0xFFFFAB91) : const Color(0xFFD84315),
       };
     } else if (diff == 1) {
       return {
         'hasDate': true,
-        'text': '• Termin: jutro',
-        'bgColor': const Color(0xFFFFF1E6),
-        'textColor': const Color(0xFFB85D3B),
+        'text': AppSettings.t('• Termin: jutro', '• Expires: tomorrow'),
+        'bgColor': isDark ? const Color(0xFF42301A) : const Color(0xFFFFF1E6),
+        'textColor': isDark ? const Color(0xFFFFCC80) : const Color(0xFFB85D3B),
       };
     } else if (diff <= 6) {
       return {
         'hasDate': true,
-        'text': '• Termin: za $diff dni',
-        'bgColor': const Color(0xFFFFF1E6),
-        'textColor': const Color(0xFFB85D3B),
+        'text': AppSettings.t('• Termin: za $diff dni', '• Expires: in $diff days'),
+        'bgColor': isDark ? const Color(0xFF42301A) : const Color(0xFFFFF1E6),
+        'textColor': isDark ? const Color(0xFFFFCC80) : const Color(0xFFB85D3B),
       };
     } else {
       final day = expDate.day.toString().padLeft(2, '0');
@@ -50,16 +87,16 @@ class FridgeInteriorScreen extends StatelessWidget {
       return {
         'hasDate': true,
         'text': '• $day.$month.${expDate.year}',
-        'bgColor': const Color(0xFFF3F6F1),
-        'textColor': const Color(0xFF4A6B4E),
+        'bgColor': isDark ? const Color(0xFF213325) : const Color(0xFFF3F6F1),
+        'textColor': isDark ? const Color(0xFFA5D6A7) : const Color(0xFF4A6B4E),
       };
     }
   }
 
   void _showProductDetails(BuildContext context, QueryDocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
-    final String nazwa = data['nazwa'] ?? 'Bez nazwy';
-    final String marka = data['marka'] ?? 'Brak';
+    final String nazwa = data['nazwa'] ?? AppSettings.t('Bez nazwy', 'Unnamed');
+    final String marka = data['marka'] ?? AppSettings.t('Brak', 'None');
     final String typ = data['typ'] ?? 'Inne';
     final int gramy = data['ilosc_gram'] ?? 0;
     final String jednostka = data['jednostka'] ?? 'g';
@@ -69,7 +106,7 @@ class FridgeInteriorScreen extends StatelessWidget {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFFFDF8F6),
+      backgroundColor: AppColors.bg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -83,21 +120,21 @@ class FridgeInteriorScreen extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 nazwa,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF3A262B),
+                  color: AppColors.text,
                 ),
               ),
               const SizedBox(height: 6),
               Text(
-                '$typ • Marka: $marka${gramy > 0 ? ' • $gramy $jednostka' : ''}',
-                style: const TextStyle(fontSize: 14, color: Color(0xFF8A7278)),
+                '${_translateCategory(typ)} • ${AppSettings.t('Marka', 'Brand')}: $marka${gramy > 0 ? ' • $gramy ${_translateUnit(jednostka)}' : ''}',
+                style: TextStyle(fontSize: 14, color: AppColors.subtext),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 10),
               Text(
-                'Termin ważności: ${expInfo['text']}',
+                '${AppSettings.t('Termin ważności', 'Expiration date')}: ${expInfo['text']}',
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
@@ -118,9 +155,9 @@ class FridgeInteriorScreen extends StatelessWidget {
                     ),
                   ),
                   icon: const Icon(Icons.delete_outline),
-                  label: const Text(
-                    'Usuń z lodówki',
-                    style: TextStyle(fontWeight: FontWeight.w600),
+                  label: Text(
+                    AppSettings.t('Usuń z lodówki', 'Remove from fridge'),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   onPressed: () async {
                     await FirebaseFirestore.instance
@@ -130,7 +167,9 @@ class FridgeInteriorScreen extends StatelessWidget {
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Usunięto: $nazwa')),
+                        SnackBar(
+                          content: Text('${AppSettings.t('Usunięto', 'Removed')}: $nazwa'),
+                        ),
                       );
                     }
                   },
@@ -145,8 +184,22 @@ class FridgeInteriorScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool isDark = AppSettings.isDark;
+    final Color fridgeInteriorBg =
+        isDark ? const Color(0xFF22191C) : const Color(0xFFFDF3F5);
+    final Color fridgeFrameBorder =
+        isDark ? const Color(0xFF5A3744) : const Color(0xFFEDAAC0);
+    final Color ecoBoxBg =
+        isDark ? const Color(0xFF2F2327) : const Color(0xFFF5E6E4);
+
+    final user = FirebaseAuth.instance.currentUser;
+    final initial = (user?.displayName?.isNotEmpty == true
+            ? user!.displayName![0]
+            : (user?.email?.isNotEmpty == true ? user!.email![0] : 'A'))
+        .toUpperCase();
+
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF8F6),
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: StreamBuilder<QuerySnapshot>(
           stream: FirebaseFirestore.instance.collection('lodowka').snapshots(),
@@ -155,7 +208,12 @@ class FridgeInteriorScreen extends StatelessWidget {
               return const Center(child: CircularProgressIndicator());
             }
             if (snapshot.hasError) {
-              return const Center(child: Text('Błąd pobierania danych z bazy.'));
+              return Center(
+                child: Text(
+                  AppSettings.t('Błąd pobierania danych z bazy.', 'Error loading data.'),
+                  style: TextStyle(color: AppColors.text),
+                ),
+              );
             }
 
             final allDocs = List<QueryDocumentSnapshot>.from(snapshot.data?.docs ?? []);
@@ -194,32 +252,42 @@ class FridgeInteriorScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Row(
                             children: [
-                              Icon(Icons.eco_outlined, color: Color(0xFF9E4263), size: 20),
-                              SizedBox(width: 6),
+                              Icon(Icons.eco_outlined, color: AppColors.primary, size: 20),
+                              const SizedBox(width: 6),
                               Text(
                                 'J.A.K. Freeze',
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF9E4263),
+                                  color: AppColors.primary,
                                 ),
                               ),
                             ],
                           ),
-                          CircleAvatar(
-                            radius: 16,
-                            backgroundColor: Color(0xFFF3D4DE),
-                            child: Text(
-                              'A',
-                              style: TextStyle(
-                                color: Color(0xFF9E4263),
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
+                          InkWell(
+                            onTap: () async {
+                              await Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (context) => const ProfileScreen()),
+                              );
+                              if (mounted) setState(() {});
+                            },
+                            borderRadius: BorderRadius.circular(20),
+                            child: CircleAvatar(
+                              radius: 16,
+                              backgroundColor: AppColors.avatarBg,
+                              child: Text(
+                                initial,
+                                style: TextStyle(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
                               ),
                             ),
                           ),
@@ -229,17 +297,17 @@ class FridgeInteriorScreen extends StatelessWidget {
                       InkWell(
                         onTap: () => Navigator.pop(context),
                         borderRadius: BorderRadius.circular(8),
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 4),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.chevron_left, color: Color(0xFF9E4263), size: 20),
-                              SizedBox(width: 2),
+                              Icon(Icons.chevron_left, color: AppColors.primary, size: 20),
+                              const SizedBox(width: 2),
                               Text(
-                                'Moja lodówka',
+                                AppSettings.t('Moja lodówka', 'My fridge'),
                                 style: TextStyle(
-                                  color: Color(0xFF9E4263),
+                                  color: AppColors.primary,
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -253,34 +321,40 @@ class FridgeInteriorScreen extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          const Column(
+                          Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Wnętrze lodówki',
+                                AppSettings.t('Wnętrze lodówki', 'Fridge interior'),
                                 style: TextStyle(
                                   fontSize: 28,
                                   fontWeight: FontWeight.bold,
-                                  color: Color(0xFF3A262B),
+                                  color: AppColors.text,
                                   height: 1.1,
                                 ),
                               ),
-                              SizedBox(height: 4),
+                              const SizedBox(height: 4),
                               Text(
-                                'Wszystko, co masz. Teraz z bliska.',
+                                AppSettings.t(
+                                  'Wszystko, co masz. Teraz z bliska.',
+                                  'Everything you have. Up close.',
+                                ),
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: Color(0xFF8A7278),
+                                  color: AppColors.subtext,
                                 ),
                               ),
                             ],
                           ),
                           Text(
-                            '${allDocs.length} produktów',
-                            style: const TextStyle(
+                            AppSettings.t(
+                              '${allDocs.length} produktów',
+                              '${allDocs.length} items',
+                            ),
+                            style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF8A7278),
+                              color: AppColors.subtext,
                             ),
                           ),
                         ],
@@ -296,10 +370,10 @@ class FridgeInteriorScreen extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFDF3F5),
+                        color: fridgeInteriorBg,
                         borderRadius: BorderRadius.circular(30),
                         border: Border.all(
-                          color: const Color(0xFFEDAAC0),
+                          color: fridgeFrameBorder,
                           width: 7,
                         ),
                       ),
@@ -310,18 +384,18 @@ class FridgeInteriorScreen extends StatelessWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text(
-                                'Świeżo i na miejscu',
+                              Text(
+                                AppSettings.t('Świeżo i na miejscu', 'Fresh & in place'),
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF9E4263),
+                                  color: AppColors.primary,
                                 ),
                               ),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                                  color: AppColors.card,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: const Row(
@@ -350,43 +424,46 @@ class FridgeInteriorScreen extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   ...categories.map(
-                                          (cat) => _buildShelf(
-                                            context,
-                                            cat.toUpperCase(),
-                                            docsForCategory(cat),
-                                          ),
-                                        ),
+                                    (cat) => _buildShelf(
+                                      context,
+                                      _translateCategory(cat).toUpperCase(),
+                                      docsForCategory(cat),
+                                    ),
+                                  ),
                                   const SizedBox(height: 8),
                                   Container(
                                     width: double.infinity,
                                     padding: const EdgeInsets.all(14),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFF5E6E4),
+                                      color: ecoBoxBg,
                                       borderRadius: BorderRadius.circular(16),
                                     ),
-                                    child: const Column(
+                                    child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         Row(
                                           children: [
-                                            Icon(Icons.eco_outlined, size: 16, color: Color(0xFF3E6B48)),
-                                            SizedBox(width: 6),
+                                            const Icon(Icons.eco_outlined, size: 16, color: Color(0xFF3E6B48)),
+                                            const SizedBox(width: 6),
                                             Text(
-                                              'Mniej marnowania',
+                                              AppSettings.t('Mniej marnowania', 'Less waste'),
                                               style: TextStyle(
                                                 fontSize: 13,
                                                 fontWeight: FontWeight.bold,
-                                                color: Color(0xFF3A262B),
+                                                color: AppColors.text,
                                               ),
                                             ),
                                           ],
                                         ),
-                                        SizedBox(height: 4),
+                                        const SizedBox(height: 4),
                                         Text(
-                                          'Najpierw sięgnij po produkty z krótkim terminem.',
+                                          AppSettings.t(
+                                            'Najpierw sięgnij po produkty z krótkim terminem.',
+                                            'Reach for items expiring soonest first.',
+                                          ),
                                           style: TextStyle(
                                             fontSize: 12,
-                                            color: Color(0xFF7B6369),
+                                            color: AppColors.subtext,
                                           ),
                                         ),
                                       ],
@@ -410,6 +487,7 @@ class FridgeInteriorScreen extends StatelessWidget {
   }
 
   Widget _buildShelf(BuildContext context, String title, List<QueryDocumentSnapshot> docs) {
+    final bool isDark = AppSettings.isDark;
     final List<Widget> rows = [];
     for (int i = 0; i < docs.length; i += 2) {
       rows.add(
@@ -437,11 +515,11 @@ class FridgeInteriorScreen extends StatelessWidget {
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.8,
-              color: Color(0xFF9E7F87),
+              color: AppColors.subtext,
             ),
           ),
           const SizedBox(height: 8),
@@ -450,13 +528,13 @@ class FridgeInteriorScreen extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 18),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.6),
+                color: AppColors.card.withOpacity(0.6),
                 borderRadius: BorderRadius.circular(18),
               ),
-              child: const Center(
+              child: Center(
                 child: Text(
-                  'Pusta półka',
-                  style: TextStyle(fontSize: 12, color: Color(0xFFB59BA2)),
+                  AppSettings.t('Pusta półka', 'Empty shelf'),
+                  style: TextStyle(fontSize: 12, color: AppColors.subtext),
                 ),
               ),
             )
@@ -466,7 +544,7 @@ class FridgeInteriorScreen extends StatelessWidget {
           Container(
             height: 6,
             decoration: BoxDecoration(
-              color: const Color(0xFFE5B5C5),
+              color: isDark ? const Color(0xFF5A3744) : const Color(0xFFE5B5C5),
               borderRadius: BorderRadius.circular(4),
             ),
           ),
@@ -477,7 +555,7 @@ class FridgeInteriorScreen extends StatelessWidget {
 
   Widget _buildLargeProductCard(BuildContext context, QueryDocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
-    final String nazwa = data['nazwa'] ?? 'Bez nazwy';
+    final String nazwa = data['nazwa'] ?? AppSettings.t('Bez nazwy', 'Unnamed');
     final String ikona = data['ikona'] ?? getEmojiForProduct(null, nazwa);
     final int gramy = data['ilosc_gram'] ?? 0;
     final String jednostka = data['jednostka'] ?? 'g';
@@ -490,12 +568,12 @@ class FridgeInteriorScreen extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 162),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.card,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: badge['hasDate'] == true
                 ? const Color(0xFFEBD0BE)
-                : const Color(0xFFF3E4E8),
+                : AppColors.border,
             width: 1.2,
           ),
         ),
@@ -509,19 +587,19 @@ class FridgeInteriorScreen extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF3A262B),
+                color: AppColors.text,
               ),
             ),
             if (gramy > 0) ...[
               const SizedBox(height: 2),
               Text(
-                '$gramy $jednostka',
-                style: const TextStyle(
+                '$gramy ${_translateUnit(jednostka)}',
+                style: TextStyle(
                   fontSize: 12,
-                  color: Color(0xFF8A7278),
+                  color: AppColors.subtext,
                 ),
               ),
             ],
@@ -547,9 +625,9 @@ class FridgeInteriorScreen extends StatelessWidget {
             else
               Text(
                 badge['text'],
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
-                  color: Color(0xFFA89399),
+                  color: AppColors.subtext,
                 ),
               ),
           ],

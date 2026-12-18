@@ -5,6 +5,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../helpers/app_settings.dart';
+
 class QuickPhotoUploadScreen extends StatefulWidget {
   final String recipeId;
 
@@ -45,8 +47,13 @@ class _QuickPhotoUploadScreenState extends State<QuickPhotoUploadScreen> {
       if (base64Image.length > 900000) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Zdjęcie jest za duże. Wybierz mniejszy plik.'),
+            SnackBar(
+              content: Text(
+                AppSettings.t(
+                  'Zdjęcie jest za duże. Wybierz mniejszy plik.',
+                  'The image is too large. Choose a smaller file.',
+                ),
+              ),
             ),
           );
         }
@@ -54,7 +61,7 @@ class _QuickPhotoUploadScreenState extends State<QuickPhotoUploadScreen> {
       }
 
       final author = _authorController.text.trim().isEmpty
-          ? 'Użytkownik'
+          ? AppSettings.t('Użytkownik', 'User')
           : _authorController.text.trim();
 
       await FirebaseFirestore.instance
@@ -76,7 +83,11 @@ class _QuickPhotoUploadScreenState extends State<QuickPhotoUploadScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Nie udało się wysłać zdjęcia: $e')),
+          SnackBar(
+            content: Text(
+              '${AppSettings.t('Nie udało się wysłać zdjęcia', 'Failed to upload image')}: $e',
+            ),
+          ),
         );
       }
     } finally {
@@ -86,8 +97,11 @@ class _QuickPhotoUploadScreenState extends State<QuickPhotoUploadScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final Color successColor =
+        AppSettings.isDark ? const Color(0xFFA5D6A7) : const Color(0xFF3E6B48);
+
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF8F6),
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -101,44 +115,45 @@ class _QuickPhotoUploadScreenState extends State<QuickPhotoUploadScreen> {
                     .get(),
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(
+                    return Center(
                       child: CircularProgressIndicator(
-                        color: Color(0xFF9E4263),
+                        color: AppColors.primary,
                       ),
                     );
                   }
 
                   final data =
                       snapshot.data?.data() as Map<String, dynamic>? ?? {};
-                  final String recipeName = (data['nazwa'] ?? 'Wybrany przepis')
+                  final String recipeName = (data['nazwa'] ??
+                          AppSettings.t('Wybrany przepis', 'Selected recipe'))
                       .toString();
                   final String icon = (data['ikona'] ?? '🍽️').toString();
 
                   return Container(
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.card,
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: const Color(0xFFF2DCE2)),
+                      border: Border.all(color: AppColors.border),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Row(
+                        Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(
                               Icons.eco_outlined,
-                              color: Color(0xFF9E4263),
+                              color: AppColors.primary,
                               size: 20,
                             ),
-                            SizedBox(width: 6),
+                            const SizedBox(width: 6),
                             Text(
                               'J.A.K. Freeze',
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF9E4263),
+                                color: AppColors.primary,
                               ),
                             ),
                           ],
@@ -149,19 +164,22 @@ class _QuickPhotoUploadScreenState extends State<QuickPhotoUploadScreen> {
                         Text(
                           recipeName,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF3A262B),
+                            color: AppColors.text,
                           ),
                         ),
                         const SizedBox(height: 6),
-                        const Text(
-                          'Dodaj zdjęcie swojego wykonania tego dania.',
+                        Text(
+                          AppSettings.t(
+                            'Dodaj zdjęcie swojego wykonania tego dania.',
+                            'Add a photo of your dish.',
+                          ),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 13,
-                            color: Color(0xFF8A7278),
+                            color: AppColors.subtext,
                           ),
                         ),
                         const SizedBox(height: 20),
@@ -176,21 +194,27 @@ class _QuickPhotoUploadScreenState extends State<QuickPhotoUploadScreen> {
                             ),
                           ),
                           const SizedBox(height: 14),
-                          const Row(
+                          Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Icon(
                                 Icons.check_circle,
-                                color: Color(0xFF3E6B48),
+                                color: successColor,
                                 size: 20,
                               ),
-                              SizedBox(width: 6),
-                              Text(
-                                'Zdjęcie zostało dodane do aplikacji!',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF3E6B48),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  AppSettings.t(
+                                    'Zdjęcie zostało dodane do aplikacji!',
+                                    'Photo added to the app!',
+                                  ),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: successColor,
+                                  ),
                                 ),
                               ),
                             ],
@@ -203,10 +227,13 @@ class _QuickPhotoUploadScreenState extends State<QuickPhotoUploadScreen> {
                                 _previewBytes = null;
                               });
                             },
-                            child: const Text(
-                              'Dodaj kolejne zdjęcie',
+                            child: Text(
+                              AppSettings.t(
+                                'Dodaj kolejne zdjęcie',
+                                'Add another photo',
+                              ),
                               style: TextStyle(
-                                color: Color(0xFF9E4263),
+                                color: AppColors.primary,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -215,28 +242,32 @@ class _QuickPhotoUploadScreenState extends State<QuickPhotoUploadScreen> {
                           TextField(
                             controller: _authorController,
                             textCapitalization: TextCapitalization.words,
+                            style: TextStyle(color: AppColors.text),
                             decoration: InputDecoration(
-                              hintText: 'Twoje imię (opcjonalnie)',
-                              hintStyle: const TextStyle(
+                              hintText: AppSettings.t(
+                                'Twoje imię (opcjonalnie)',
+                                'Your name (optional)',
+                              ),
+                              hintStyle: TextStyle(
                                 fontSize: 13,
-                                color: Color(0xFF9E878D),
+                                color: AppColors.subtext,
                               ),
                               filled: true,
-                              fillColor: const Color(0xFFFDF8F6),
+                              fillColor: AppColors.inputBg,
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 14,
                                 vertical: 12,
                               ),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
-                                borderSide: const BorderSide(
-                                  color: Color(0xFFF2DCE2),
+                                borderSide: BorderSide(
+                                  color: AppColors.border,
                                 ),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
-                                borderSide: const BorderSide(
-                                  color: Color(0xFF9E4263),
+                                borderSide: BorderSide(
+                                  color: AppColors.primary,
                                   width: 1.3,
                                 ),
                               ),
@@ -248,7 +279,7 @@ class _QuickPhotoUploadScreenState extends State<QuickPhotoUploadScreen> {
                             height: 48,
                             child: ElevatedButton.icon(
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF9E4263),
+                                backgroundColor: AppColors.buttonBg,
                                 foregroundColor: Colors.white,
                                 elevation: 0,
                                 shape: RoundedRectangleBorder(
@@ -271,8 +302,14 @@ class _QuickPhotoUploadScreenState extends State<QuickPhotoUploadScreen> {
                                     ),
                               label: Text(
                                 _isUploading
-                                    ? 'Wysyłanie...'
-                                    : 'Wybierz lub zrób zdjęcie',
+                                    ? AppSettings.t(
+                                        'Wysyłanie...',
+                                        'Uploading...',
+                                      )
+                                    : AppSettings.t(
+                                        'Wybierz lub zrób zdjęcie',
+                                        'Choose or take a photo',
+                                      ),
                                 style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,

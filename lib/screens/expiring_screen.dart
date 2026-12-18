@@ -1,18 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../helpers/app_settings.dart';
 import '../helpers/product_helpers.dart';
 
 class ExpiringScreen extends StatelessWidget {
   const ExpiringScreen({super.key});
 
-  // Formatowanie terminu dokładnie pod makietę z Figmy
+  String _translateUnit(String unit) {
+    if (unit == 'szt.') return AppSettings.t('szt.', 'pcs');
+    return unit;
+  }
+
+  // Formatowanie terminu dokładnie pod makietę z Figmy (+ tryb ciemny i PL/EN)
   Map<String, dynamic> _getFigmaExpirationStyle(Timestamp? timestamp) {
+    final bool isDark = AppSettings.isDark;
+
     if (timestamp == null) {
       return {
-        'label': 'Brak daty',
+        'label': AppSettings.t('Brak daty', 'No date'),
         'sublabel': null,
-        'bgColor': const Color(0xFFF3ECEF),
-        'textColor': const Color(0xFF8A7278),
+        'bgColor': isDark ? const Color(0xFF33282C) : const Color(0xFFF3ECEF),
+        'textColor': AppColors.subtext,
       };
     }
 
@@ -24,47 +32,47 @@ class ExpiringScreen extends StatelessWidget {
 
     if (diff < -1) {
       return {
-        'label': 'Po terminie',
-        'sublabel': '${-diff} dni temu',
-        'bgColor': const Color(0xFFFDE8EC),
-        'textColor': const Color(0xFFB3261E),
+        'label': AppSettings.t('Po terminie', 'Expired'),
+        'sublabel': AppSettings.t('${-diff} dni temu', '${-diff} days ago'),
+        'bgColor': isDark ? const Color(0xFF421F26) : const Color(0xFFFDE8EC),
+        'textColor': isDark ? const Color(0xFFFF8A80) : const Color(0xFFB3261E),
       };
     } else if (diff == -1) {
       return {
-        'label': 'Po terminie',
-        'sublabel': 'Wczoraj',
-        'bgColor': const Color(0xFFFDE8EC),
-        'textColor': const Color(0xFFB3261E),
+        'label': AppSettings.t('Po terminie', 'Expired'),
+        'sublabel': AppSettings.t('Wczoraj', 'Yesterday'),
+        'bgColor': isDark ? const Color(0xFF421F26) : const Color(0xFFFDE8EC),
+        'textColor': isDark ? const Color(0xFFFF8A80) : const Color(0xFFB3261E),
       };
     } else if (diff == 0) {
       return {
-        'label': 'Dzisiaj',
+        'label': AppSettings.t('Dzisiaj', 'Today'),
         'sublabel': null,
-        'bgColor': const Color(0xFFFFEFE0),
-        'textColor': const Color(0xFFD84315),
+        'bgColor': isDark ? const Color(0xFF42291A) : const Color(0xFFFFEFE0),
+        'textColor': isDark ? const Color(0xFFFFAB91) : const Color(0xFFD84315),
       };
     } else if (diff == 1) {
       return {
-        'label': 'Jutro',
+        'label': AppSettings.t('Jutro', 'Tomorrow'),
         'sublabel': null,
-        'bgColor': const Color(0xFFFFF4E5),
-        'textColor': const Color(0xFFE65100),
+        'bgColor': isDark ? const Color(0xFF42301A) : const Color(0xFFFFF4E5),
+        'textColor': isDark ? const Color(0xFFFFCC80) : const Color(0xFFE65100),
       };
     } else if (diff <= 7) {
       return {
-        'label': 'Za $diff dni',
+        'label': AppSettings.t('Za $diff dni', 'In $diff days'),
         'sublabel': null,
-        'bgColor': const Color(0xFFFFF8E1),
-        'textColor': const Color(0xFF9E6B00),
+        'bgColor': isDark ? const Color(0xFF3E351A) : const Color(0xFFFFF8E1),
+        'textColor': isDark ? const Color(0xFFFFE082) : const Color(0xFF9E6B00),
       };
     } else {
       final day = expDate.day.toString().padLeft(2, '0');
       final month = expDate.month.toString().padLeft(2, '0');
       return {
-        'label': 'Za $diff dni',
+        'label': AppSettings.t('Za $diff dni', 'In $diff days'),
         'sublabel': '$day.$month.${expDate.year}',
-        'bgColor': const Color(0xFFF3F6F1),
-        'textColor': const Color(0xFF4A6B4E),
+        'bgColor': isDark ? const Color(0xFF213325) : const Color(0xFFF3F6F1),
+        'textColor': isDark ? const Color(0xFFA5D6A7) : const Color(0xFF4A6B4E),
       };
     }
   }
@@ -72,19 +80,19 @@ class ExpiringScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF8F6), // Kremowe tło z Figmy
+      backgroundColor: AppColors.bg,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFFDF8F6),
+        backgroundColor: AppColors.bg,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF9E4263), size: 20),
+          icon: Icon(Icons.arrow_back_ios_new, color: AppColors.primary, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'Moja lodówka',
+        title: Text(
+          AppSettings.t('Moja lodówka', 'My fridge'),
           style: TextStyle(
-            color: Color(0xFF9E4263),
+            color: AppColors.primary,
             fontSize: 16,
             fontWeight: FontWeight.w500,
           ),
@@ -95,25 +103,28 @@ class ExpiringScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Nagłówek ekranu
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 4, 20, 16),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Kończy się ważność',
+                  AppSettings.t('Kończy się ważność', 'Expiring soon'),
                   style: TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF3A262B),
+                    color: AppColors.text,
                   ),
                 ),
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
                 Text(
-                  'Wszystkie terminy w jednym miejscu.',
+                  AppSettings.t(
+                    'Wszystkie terminy w jednym miejscu.',
+                    'All expiration dates in one place.',
+                  ),
                   style: TextStyle(
                     fontSize: 15,
-                    color: Color(0xFF8A7278),
+                    color: AppColors.subtext,
                   ),
                 ),
               ],
@@ -121,27 +132,27 @@ class ExpiringScreen extends StatelessWidget {
           ),
 
           // Nagłówki tabeli: PRODUKT | TERMIN WAŻNOŚCI
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'PRODUKT',
+                  AppSettings.t('PRODUKT', 'PRODUCT'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.8,
-                    color: Color(0xFF9E7F87),
+                    color: AppColors.subtext,
                   ),
                 ),
                 Text(
-                  'TERMIN WAŻNOŚCI',
+                  AppSettings.t('TERMIN WAŻNOŚCI', 'EXPIRATION DATE'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.8,
-                    color: Color(0xFF9E7F87),
+                    color: AppColors.subtext,
                   ),
                 ),
               ],
@@ -157,16 +168,21 @@ class ExpiringScreen extends StatelessWidget {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (snapshot.hasError) {
-                  return const Center(child: Text('Błąd pobierania danych.'));
+                  return Center(
+                    child: Text(
+                      AppSettings.t('Błąd pobierania danych.', 'Error loading data.'),
+                      style: TextStyle(color: AppColors.text),
+                    ),
+                  );
                 }
 
                 final docs = List<QueryDocumentSnapshot>.from(snapshot.data?.docs ?? []);
 
                 if (docs.isEmpty) {
-                  return const Center(
+                  return Center(
                     child: Text(
-                      'Brak produktów w lodówce.',
-                      style: TextStyle(color: Color(0xFF8A7278), fontSize: 16),
+                      AppSettings.t('Brak produktów w lodówce.', 'No items in your fridge.'),
+                      style: TextStyle(color: AppColors.subtext, fontSize: 16),
                     ),
                   );
                 }
@@ -190,7 +206,7 @@ class ExpiringScreen extends StatelessWidget {
                   separatorBuilder: (_, __) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
                     final data = docs[index].data() as Map<String, dynamic>;
-                    final String nazwa = data['nazwa'] ?? 'Bez nazwy';
+                    final String nazwa = data['nazwa'] ?? AppSettings.t('Bez nazwy', 'Unnamed');
                     final String ikona = data['ikona'] ?? getEmojiForProduct(null, nazwa);
                     final int gramy = data['ilosc_gram'] ?? 0;
                     final String jednostka = data['jednostka'] ?? 'g';
@@ -200,9 +216,9 @@ class ExpiringScreen extends StatelessWidget {
                     return Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.card,
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: const Color(0xFFF2DCE2), width: 1),
+                        border: Border.all(color: AppColors.border, width: 1),
                       ),
                       child: Row(
                         children: [
@@ -215,19 +231,19 @@ class ExpiringScreen extends StatelessWidget {
                               children: [
                                 Text(
                                   nazwa,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFF3A262B),
+                                    color: AppColors.text,
                                   ),
                                 ),
                                 if (gramy > 0) ...[
                                   const SizedBox(height: 2),
                                   Text(
-                                    '$gramy $jednostka',
-                                    style: const TextStyle(
+                                    '$gramy ${_translateUnit(jednostka)}',
+                                    style: TextStyle(
                                       fontSize: 13,
-                                      color: Color(0xFF8A7278),
+                                      color: AppColors.subtext,
                                     ),
                                   ),
                                 ],

@@ -6,6 +6,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   file_selector_windows
   firebase_core
   cloud_firestore
+  firebase_auth
   permission_handler_windows
   webview_windows
 )

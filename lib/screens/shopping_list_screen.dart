@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../helpers/app_settings.dart';
 import '../helpers/product_helpers.dart';
 import 'add_product_page.dart';
+import 'profile_screen.dart';
 
 class ShoppingListScreen extends StatefulWidget {
   const ShoppingListScreen({super.key});
@@ -61,6 +64,45 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
     super.dispose();
   }
 
+  String _translateUnit(String unit) {
+    if (unit == 'szt.') return AppSettings.t('szt.', 'pcs');
+    return unit;
+  }
+
+  String _formatAmountDisplay(String raw) {
+    if (!AppSettings.isEnglish) return raw;
+    return raw.replaceAll('szt.', 'pcs');
+  }
+
+  String _displayNote(String notatka) {
+    if (!AppSettings.isEnglish) return notatka;
+    if (notatka == 'Kończy się w lodówce') return 'Running low in fridge';
+    if (notatka == 'Podstawowy produkt') return 'Essential item';
+    if (notatka.startsWith('Do: ')) return 'For: ${notatka.substring(4)}';
+    return notatka;
+  }
+
+  String _itemsCountLabel(int count) {
+    if (AppSettings.isEnglish) {
+      return count == 1 ? '$count item' : '$count items';
+    }
+    if (count == 1) return '$count produkt';
+    final mod10 = count % 10;
+    final mod100 = count % 100;
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+      return '$count produkty';
+    }
+    return '$count produktów';
+  }
+
+  String _inCartProgressLabel(int inCartCount, int totalCount) {
+    if (AppSettings.isEnglish) {
+      return '$inCartCount of $totalCount items';
+    }
+    final word = totalCount == 1 ? 'produktu' : 'produktów';
+    return '$inCartCount z $totalCount $word';
+  }
+
   Future<void> _addToShoppingList(String nazwa, String ilosc, {String notatka = ''}) async {
     final cleanName = nazwa.trim();
     if (cleanName.isEmpty) return;
@@ -75,7 +117,14 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Dopisano do listy: $cleanName')),
+        SnackBar(
+          content: Text(
+            AppSettings.t(
+              'Dopisano do listy: $cleanName',
+              'Added to list: $cleanName',
+            ),
+          ),
+        ),
       );
     }
   }
@@ -100,16 +149,21 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
     }
 
     final amountCtrl = TextEditingController(text: parsedNumber.isEmpty ? '1' : parsedNumber);
+    final Color bodyText = AppSettings.isDark
+        ? const Color(0xFFD8C5CB)
+        : const Color(0xFF5A4349);
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: const Color(0xFFFDF8F6),
+          backgroundColor: AppColors.bg,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           title: Text(
-            docId == null ? 'Dodaj stały produkt' : 'Edytuj stały produkt',
-            style: const TextStyle(color: Color(0xFF3A262B), fontWeight: FontWeight.bold, fontSize: 18),
+            docId == null
+                ? AppSettings.t('Dodaj stały produkt', 'Add essential item')
+                : AppSettings.t('Edytuj stały produkt', 'Edit essential item'),
+            style: TextStyle(color: AppColors.text, fontWeight: FontWeight.bold, fontSize: 18),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -117,13 +171,19 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
             children: [
               TextField(
                 controller: nameCtrl,
-                decoration: _inputDecoration('Nazwa (np. Twaróg)'),
+                style: TextStyle(color: AppColors.text),
+                decoration: _inputDecoration(
+                  AppSettings.t('Nazwa (np. Twaróg)', 'Name (e.g. Cottage cheese)'),
+                ),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: amountCtrl,
                 keyboardType: TextInputType.number,
-                decoration: _inputDecoration('Ilość (np. 250)'),
+                style: TextStyle(color: AppColors.text),
+                decoration: _inputDecoration(
+                  AppSettings.t('Ilość (np. 250)', 'Amount (e.g. 250)'),
+                ),
               ),
               const SizedBox(height: 10),
               Wrap(
@@ -140,18 +200,18 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                       decoration: BoxDecoration(
-                        color: isSelected ? const Color(0xFF9E4263) : Colors.white,
+                        color: isSelected ? AppColors.buttonBg : AppColors.card,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: isSelected ? const Color(0xFF9E4263) : const Color(0xFFECDCE0),
+                          color: isSelected ? AppColors.buttonBg : AppColors.border,
                         ),
                       ),
                       child: Text(
-                        unit,
+                        _translateUnit(unit),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: isSelected ? Colors.white : const Color(0xFF5A4349),
+                          color: isSelected ? Colors.white : bodyText,
                         ),
                       ),
                     ),
@@ -163,11 +223,14 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Anuluj', style: TextStyle(color: Color(0xFF8A7278))),
+              child: Text(
+                AppSettings.t('Anuluj', 'Cancel'),
+                style: TextStyle(color: AppColors.subtext),
+              ),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF9E4263),
+                backgroundColor: AppColors.buttonBg,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
@@ -190,7 +253,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                 }
                 if (ctx.mounted) Navigator.pop(ctx);
               },
-              child: const Text('Zapisz'),
+              child: Text(AppSettings.t('Zapisz', 'Save')),
             ),
           ],
         ),
@@ -210,25 +273,41 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
   InputDecoration _inputDecoration(String hint) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: Color(0xFFB59BA2), fontSize: 14),
+      hintStyle: TextStyle(color: AppColors.subtext, fontSize: 14),
       filled: true,
-      fillColor: Colors.white,
+      fillColor: AppColors.inputBg,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFECDCE0), width: 1.2),
+        borderSide: BorderSide(color: AppColors.border, width: 1.2),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFF9E4263), width: 1.5),
+        borderSide: BorderSide(color: AppColors.primary, width: 1.5),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final bool isDark = AppSettings.isDark;
+    final Color bodyText =
+        isDark ? const Color(0xFFD8C5CB) : const Color(0xFF5A4349);
+    final Color successColor =
+        isDark ? const Color(0xFFA5D6A7) : const Color(0xFF3E6B48);
+    final Color warningColor =
+        isDark ? const Color(0xFFFFAB91) : const Color(0xFFB85D3B);
+    final Color deleteColor =
+        isDark ? const Color(0xFFFF8A80) : Colors.red;
+
+    final user = FirebaseAuth.instance.currentUser;
+    final initial = (user?.displayName?.isNotEmpty == true
+            ? user!.displayName![0]
+            : (user?.email?.isNotEmpty == true ? user!.email![0] : 'A'))
+        .toUpperCase();
+
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF8F6),
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: SingleChildScrollView(
           controller: _scrollController,
@@ -237,32 +316,42 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // --- GÓRNY PASEK ---
-              const Row(
+              Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.eco_outlined, color: Color(0xFF9E4263), size: 20),
-                      SizedBox(width: 6),
+                      Icon(Icons.eco_outlined, color: AppColors.primary, size: 20),
+                      const SizedBox(width: 6),
                       Text(
                         'J.A.K. Freeze',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF9E4263),
+                          color: AppColors.primary,
                         ),
                       ),
                     ],
                   ),
-                  CircleAvatar(
-                    radius: 16,
-                    backgroundColor: Color(0xFFF3D4DE),
-                    child: Text(
-                      'A',
-                      style: TextStyle(
-                        color: Color(0xFF9E4263),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
+                  InkWell(
+                    onTap: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const ProfileScreen()),
+                      );
+                      if (mounted) setState(() {});
+                    },
+                    borderRadius: BorderRadius.circular(20),
+                    child: CircleAvatar(
+                      radius: 16,
+                      backgroundColor: AppColors.avatarBg,
+                      child: Text(
+                        initial,
+                        style: TextStyle(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
                       ),
                     ),
                   ),
@@ -274,17 +363,17 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
               InkWell(
                 onTap: () => Navigator.pop(context),
                 borderRadius: BorderRadius.circular(8),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 4),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.chevron_left, color: Color(0xFF9E4263), size: 20),
-                      SizedBox(width: 2),
+                      Icon(Icons.chevron_left, color: AppColors.primary, size: 20),
+                      const SizedBox(width: 2),
                       Text(
-                        'Moja lodówka',
+                        AppSettings.t('Moja lodówka', 'My fridge'),
                         style: TextStyle(
-                          color: Color(0xFF9E4263),
+                          color: AppColors.primary,
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                         ),
@@ -296,18 +385,21 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
               const SizedBox(height: 6),
 
               // --- TYTUŁ ---
-              const Text(
-                'Lista zakupów',
+              Text(
+                AppSettings.t('Lista zakupów', 'Shopping list'),
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF3A262B),
+                  color: AppColors.text,
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
-                'W sklepie odhaczaj i skanuj prosto do lodówki.',
-                style: TextStyle(fontSize: 14, color: Color(0xFF8A7278)),
+              Text(
+                AppSettings.t(
+                  'W sklepie odhaczaj i skanuj prosto do lodówki.',
+                  'Check items off in store and scan straight to your fridge.',
+                ),
+                style: TextStyle(fontSize: 14, color: AppColors.subtext),
               ),
               const SizedBox(height: 18),
 
@@ -315,18 +407,18 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFBE9EE),
+                  color: AppColors.softCard,
                   borderRadius: BorderRadius.circular(22),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Co dopisać do listy?',
+                    Text(
+                      AppSettings.t('Co dopisać do listy?', 'What to add to the list?'),
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF3A262B),
+                        color: AppColors.text,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -337,14 +429,21 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                'Produkt',
-                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF5A4349)),
+                              Text(
+                                AppSettings.t('Produkt', 'Product'),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: bodyText,
+                                ),
                               ),
                               const SizedBox(height: 6),
                               TextField(
                                 controller: _itemNameController,
-                                decoration: _inputDecoration('np. pieczywo'),
+                                style: TextStyle(color: AppColors.text),
+                                decoration: _inputDecoration(
+                                  AppSettings.t('np. pieczywo', 'e.g. bread'),
+                                ),
                               ),
                             ],
                           ),
@@ -355,14 +454,19 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                'Ilość',
-                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF5A4349)),
+                              Text(
+                                AppSettings.t('Ilość', 'Amount'),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: bodyText,
+                                ),
                               ),
                               const SizedBox(height: 6),
                               TextField(
                                 controller: _itemAmountController,
                                 keyboardType: TextInputType.number,
+                                style: TextStyle(color: AppColors.text),
                                 decoration: _inputDecoration('1'),
                               ),
                             ],
@@ -386,18 +490,18 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                             decoration: BoxDecoration(
-                              color: isSelected ? const Color(0xFF9E4263) : Colors.white,
+                              color: isSelected ? AppColors.buttonBg : AppColors.card,
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: isSelected ? const Color(0xFF9E4263) : const Color(0xFFECDCE0),
+                                color: isSelected ? AppColors.buttonBg : AppColors.border,
                               ),
                             ),
                             child: Text(
-                              unit,
+                              _translateUnit(unit),
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: isSelected ? Colors.white : const Color(0xFF5A4349),
+                                color: isSelected ? Colors.white : bodyText,
                               ),
                             ),
                           ),
@@ -410,7 +514,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                       height: 48,
                       child: ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF9E4263),
+                          backgroundColor: AppColors.buttonBg,
                           foregroundColor: Colors.white,
                           elevation: 0,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -427,9 +531,9 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                           });
                         },
                         icon: const Icon(Icons.add, size: 20),
-                        label: const Text(
-                          'Dodaj do listy zakupów',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                        label: Text(
+                          AppSettings.t('Dodaj do listy zakupów', 'Add to shopping list'),
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                         ),
                       ),
                     ),
@@ -443,7 +547,9 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                 stream: _shoppingStream,
                 builder: (context, snapshot) {
                   if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
+                    return Center(
+                      child: CircularProgressIndicator(color: AppColors.primary),
+                    );
                   }
 
                   final allItems = snapshot.data!.docs;
@@ -458,27 +564,38 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'Do kupienia',
-                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF3A262B)),
+                          Text(
+                            AppSettings.t('Do kupienia', 'To buy'),
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.text,
+                            ),
                           ),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFBE9EE),
+                              color: AppColors.softCard,
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
-                              '${toBuy.length} produkty',
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF9E4263)),
+                              _itemsCountLabel(toBuy.length),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.primary,
+                              ),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 4),
-                      const Text(
-                        'Zaznacz produkt lub kliknij aparat, aby zeskanować go do lodówki.',
-                        style: TextStyle(fontSize: 13, color: Color(0xFF8A7278)),
+                      Text(
+                        AppSettings.t(
+                          'Zaznacz produkt lub kliknij aparat, aby zeskanować go do lodówki.',
+                          'Check off an item or tap the camera to scan it into your fridge.',
+                        ),
+                        style: TextStyle(fontSize: 13, color: AppColors.subtext),
                       ),
                       const SizedBox(height: 12),
 
@@ -487,14 +604,17 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                           width: double.infinity,
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: AppColors.card,
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFFF2E2E6)),
+                            border: Border.all(color: AppColors.border),
                           ),
-                          child: const Text(
-                            'Lista do kupienia jest pusta.',
+                          child: Text(
+                            AppSettings.t(
+                              'Lista do kupienia jest pusta.',
+                              'Your shopping list is empty.',
+                            ),
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: Color(0xFF9E7F87), fontSize: 13),
+                            style: TextStyle(color: AppColors.subtext, fontSize: 13),
                           ),
                         )
                       else
@@ -506,13 +626,21 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'W koszyku',
-                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF3A262B)),
+                          Text(
+                            AppSettings.t('W koszyku', 'In cart'),
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.text,
+                            ),
                           ),
                           Text(
-                            '${inCart.length} z ${allItems.length} produktów',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF9E4263)),
+                            _inCartProgressLabel(inCart.length, allItems.length),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
                           ),
                         ],
                       ),
@@ -522,8 +650,8 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                         child: LinearProgressIndicator(
                           value: progress,
                           minHeight: 4,
-                          backgroundColor: const Color(0xFFF2DCE2),
-                          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF9E4263)),
+                          backgroundColor: AppColors.border,
+                          valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -531,15 +659,18 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                       if (inCart.isNotEmpty) ...inCart.map((doc) => _buildShoppingTile(doc, true)),
 
                       const SizedBox(height: 8),
-                      const Row(
+                      Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.info_outline, size: 15, color: Color(0xFF8A7278)),
-                          SizedBox(width: 6),
+                          Icon(Icons.info_outline, size: 15, color: AppColors.subtext),
+                          const SizedBox(width: 6),
                           Expanded(
                             child: Text(
-                              'Kliknij ikonę aparatu przy produkcie, aby zeskanować jego kod kreskowy i od razu dodać go do lodówki.',
-                              style: TextStyle(fontSize: 12, color: Color(0xFF8A7278), height: 1.3),
+                              AppSettings.t(
+                                'Kliknij ikonę aparatu przy produkcie, aby zeskanować jego kod kreskowy i od razu dodać go do lodówki.',
+                                'Tap the camera icon next to an item to scan its barcode and add it straight to your fridge.',
+                              ),
+                              style: TextStyle(fontSize: 12, color: AppColors.subtext, height: 1.3),
                             ),
                           ),
                         ],
@@ -551,9 +682,13 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
               const SizedBox(height: 26),
 
               // --- 3. ZAJRZYJ DO LODÓWKI ---
-              const Text(
-                'Zajrzyj do lodówki',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF3A262B)),
+              Text(
+                AppSettings.t('Zajrzyj do lodówki', 'Check your fridge'),
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.text,
+                ),
               ),
               const SizedBox(height: 12),
 
@@ -579,7 +714,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFBE9EE),
+                          color: AppColors.softCard,
                           borderRadius: BorderRadius.circular(22),
                         ),
                         child: Column(
@@ -588,32 +723,46 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Row(
+                                Row(
                                   children: [
-                                    Icon(Icons.trending_down, color: Color(0xFF9E4263), size: 20),
-                                    SizedBox(width: 8),
+                                    Icon(Icons.trending_down, color: AppColors.primary, size: 20),
+                                    const SizedBox(width: 8),
                                     Text(
-                                      'Kończą się zapasy',
-                                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF3A262B)),
+                                      AppSettings.t('Kończą się zapasy', 'Running low'),
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.text,
+                                      ),
                                     ),
                                   ],
                                 ),
                                 Text(
                                   '${lowStock.length}',
-                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF9E4263)),
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.primary,
+                                  ),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 6),
-                            const Text(
-                              'Zostało już niewiele w lodówce. Dopisz do listy, żeby nie zabrakło.',
-                              style: TextStyle(fontSize: 12, color: Color(0xFF7B6369)),
+                            Text(
+                              AppSettings.t(
+                                'Zostało już niewiele w lodówce. Dopisz do listy, żeby nie zabrakło.',
+                                'Almost out in your fridge. Add to your list so you do not run out.',
+                              ),
+                              style: TextStyle(fontSize: 12, color: AppColors.subtext),
                             ),
                             const SizedBox(height: 12),
                             if (lowStock.isEmpty)
-                              const Text(
-                                'Wszystkie zapasy wyglądają dobrze!',
-                                style: TextStyle(fontSize: 13, color: Color(0xFF8A7278)),
+                              Text(
+                                AppSettings.t(
+                                  'Wszystkie zapasy wyglądają dobrze!',
+                                  'All stock levels look good!',
+                                ),
+                                style: TextStyle(fontSize: 13, color: AppColors.subtext),
                               )
                             else
                               ...lowStock.map((doc) {
@@ -623,12 +772,13 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                                 final jednostka = data['jednostka'] ?? 'g';
                                 final ikona = data['ikona'] ?? getEmojiForProduct(null, nazwa);
                                 final iloscStr = '$gramy $jednostka';
+                                final iloscDisplay = '$gramy ${_translateUnit(jednostka)}';
 
                                 return Container(
                                   margin: const EdgeInsets.only(bottom: 8),
                                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                                   decoration: BoxDecoration(
-                                    color: Colors.white,
+                                    color: AppColors.card,
                                     borderRadius: BorderRadius.circular(14),
                                   ),
                                   child: Row(
@@ -641,20 +791,39 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                                           children: [
                                             Text(
                                               nazwa,
-                                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF3A262B)),
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.bold,
+                                                color: AppColors.text,
+                                              ),
                                             ),
                                             Text(
-                                              'Zostało: $iloscStr',
-                                              style: const TextStyle(fontSize: 12, color: Color(0xFFB85D3B), fontWeight: FontWeight.w600),
+                                              AppSettings.t(
+                                                'Zostało: $iloscDisplay',
+                                                'Left: $iloscDisplay',
+                                              ),
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: warningColor,
+                                                fontWeight: FontWeight.w600,
+                                              ),
                                             ),
                                           ],
                                         ),
                                       ),
                                       TextButton(
-                                        onPressed: () => _addToShoppingList(nazwa, iloscStr, notatka: 'Kończy się w lodówce'),
-                                        child: const Text(
-                                          '+ Do listy',
-                                          style: TextStyle(color: Color(0xFF9E4263), fontWeight: FontWeight.bold, fontSize: 13),
+                                        onPressed: () => _addToShoppingList(
+                                          nazwa,
+                                          iloscStr,
+                                          notatka: 'Kończy się w lodówce',
+                                        ),
+                                        child: Text(
+                                          AppSettings.t('+ Do listy', '+ Add'),
+                                          style: TextStyle(
+                                            color: AppColors.primary,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 13,
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -675,9 +844,9 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                           return Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: AppColors.card,
                               borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: const Color(0xFFF0DCE2)),
+                              border: Border.all(color: AppColors.border),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -685,13 +854,17 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    const Row(
+                                    Row(
                                       children: [
-                                        Icon(Icons.inventory_2_outlined, color: Color(0xFF9E4263), size: 20),
-                                        SizedBox(width: 8),
+                                        Icon(Icons.inventory_2_outlined, color: AppColors.primary, size: 20),
+                                        const SizedBox(width: 8),
                                         Text(
-                                          'Zawsze w lodówce',
-                                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF3A262B)),
+                                          AppSettings.t('Zawsze w lodówce', 'Always in fridge'),
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.bold,
+                                            color: AppColors.text,
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -705,9 +878,11 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                                         setState(() => _isEditingEssentials = !_isEditingEssentials);
                                       },
                                       child: Text(
-                                        _isEditingEssentials ? 'Gotowe' : 'Edytuj',
-                                        style: const TextStyle(
-                                          color: Color(0xFF9E4263),
+                                        _isEditingEssentials
+                                            ? AppSettings.t('Gotowe', 'Done')
+                                            : AppSettings.t('Edytuj', 'Edit'),
+                                        style: TextStyle(
+                                          color: AppColors.primary,
                                           fontWeight: FontWeight.bold,
                                           fontSize: 13,
                                         ),
@@ -716,15 +891,19 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                                   ],
                                 ),
                                 const SizedBox(height: 4),
-                                const Text(
-                                  'Twoje podstawowe produkty. Dopisuj je jednym kliknięciem lub edytuj listę pod siebie.',
-                                  style: TextStyle(fontSize: 12, color: Color(0xFF8A7278)),
+                                Text(
+                                  AppSettings.t(
+                                    'Twoje podstawowe produkty. Dopisuj je jednym kliknięciem lub edytuj listę pod siebie.',
+                                    'Your everyday staples. Add them with one tap or customize the list.',
+                                  ),
+                                  style: TextStyle(fontSize: 12, color: AppColors.subtext),
                                 ),
                                 const SizedBox(height: 12),
                                 ...essentials.map((doc) {
                                   final item = doc.data() as Map<String, dynamic>;
                                   final String nazwa = item['nazwa'] ?? '';
                                   final String ilosc = item['ilosc'] ?? '1';
+                                  final String iloscDisplay = _formatAmountDisplay(ilosc);
                                   final String ikona = item['ikona'] ?? getEmojiForProduct(null, nazwa);
                                   final bool isInFridge = fridgeNames.any((n) => n.contains(nazwa.toLowerCase()));
 
@@ -745,15 +924,24 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                                                   nazwa,
                                                   maxLines: 1,
                                                   overflow: TextOverflow.ellipsis,
-                                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF3A262B)),
+                                                  style: TextStyle(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: AppColors.text,
+                                                  ),
                                                 ),
                                                 Text(
-                                                  isInFridge ? 'Masz w lodówce' : 'Brak w lodówce · $ilosc',
+                                                  isInFridge
+                                                      ? AppSettings.t('Masz w lodówce', 'In your fridge')
+                                                      : AppSettings.t(
+                                                          'Brak w lodówce · $iloscDisplay',
+                                                          'Out of stock · $iloscDisplay',
+                                                        ),
                                                   maxLines: 1,
                                                   overflow: TextOverflow.ellipsis,
                                                   style: TextStyle(
                                                     fontSize: 11,
-                                                    color: isInFridge ? const Color(0xFF3E6B48) : const Color(0xFFB85D3B),
+                                                    color: isInFridge ? successColor : warningColor,
                                                   ),
                                                 ),
                                               ],
@@ -763,7 +951,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                                             IconButton(
                                               constraints: const BoxConstraints(),
                                               padding: const EdgeInsets.all(6),
-                                              icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFF9E4263)),
+                                              icon: Icon(Icons.edit_outlined, size: 18, color: AppColors.primary),
                                               onPressed: () => _showEssentialDialog(
                                                 docId: doc.id,
                                                 initialName: nazwa,
@@ -773,7 +961,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                                             IconButton(
                                               constraints: const BoxConstraints(),
                                               padding: const EdgeInsets.all(6),
-                                              icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
+                                              icon: Icon(Icons.delete_outline, size: 18, color: deleteColor),
                                               onPressed: () {
                                                 FirebaseFirestore.instance.collection('podstawy').doc(doc.id).delete();
                                               },
@@ -785,10 +973,18 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                               ),
-                                              onPressed: () => _addToShoppingList(nazwa, ilosc, notatka: 'Podstawowy produkt'),
-                                              child: const Text(
-                                                '+ Do listy',
-                                                style: TextStyle(color: Color(0xFF9E4263), fontWeight: FontWeight.bold, fontSize: 12),
+                                              onPressed: () => _addToShoppingList(
+                                                nazwa,
+                                                ilosc,
+                                                notatka: 'Podstawowy produkt',
+                                              ),
+                                              child: Text(
+                                                AppSettings.t('+ Do listy', '+ Add'),
+                                                style: TextStyle(
+                                                  color: AppColors.primary,
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 12,
+                                                ),
                                               ),
                                             ),
                                         ],
@@ -802,13 +998,15 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                                     width: double.infinity,
                                     child: OutlinedButton.icon(
                                       style: OutlinedButton.styleFrom(
-                                        foregroundColor: const Color(0xFF9E4263),
-                                        side: const BorderSide(color: Color(0xFF9E4263)),
+                                        foregroundColor: AppColors.primary,
+                                        side: BorderSide(color: AppColors.primary),
                                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                       ),
                                       onPressed: () => _showEssentialDialog(),
                                       icon: const Icon(Icons.add, size: 18),
-                                      label: const Text('Dodaj produkt do podstaw'),
+                                      label: Text(
+                                        AppSettings.t('Dodaj produkt do podstaw', 'Add essential item'),
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -822,15 +1020,18 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                 },
               ),
               const SizedBox(height: 24),
-              const Center(
+              Center(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.eco_outlined, size: 15, color: Color(0xFF3E6B48)),
-                    SizedBox(width: 6),
+                    Icon(Icons.eco_outlined, size: 15, color: successColor),
+                    const SizedBox(width: 6),
                     Text(
-                      'Dobrze kupić. Mniej zmarnować.',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF8A7278)),
+                      AppSettings.t(
+                        'Dobrze kupić. Mniej zmarnować.',
+                        'Buy well. Waste less.',
+                      ),
+                      style: TextStyle(fontSize: 12, color: AppColors.subtext),
                     ),
                   ],
                 ),
@@ -843,31 +1044,42 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
   }
 
   Widget _buildShoppingTile(QueryDocumentSnapshot doc, bool isInCart) {
+    final bool isDark = AppSettings.isDark;
+    final Color bodyText =
+        isDark ? const Color(0xFFD8C5CB) : const Color(0xFF5A4349);
+    final Color inCartBg =
+        isDark ? const Color(0xFF362129) : const Color(0xFFF9E6EC);
+    final Color inCartBorder =
+        isDark ? const Color(0xFF6B3E4E) : const Color(0xFFF0D0DA);
+
     final data = doc.data() as Map<String, dynamic>;
     final String nazwa = data['nazwa'] ?? '';
     final String ilosc = data['ilosc'] ?? '';
+    final String iloscDisplay = _formatAmountDisplay(ilosc);
     final String notatka = data['notatka'] ?? '';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: isInCart ? const Color(0xFFF9E6EC) : Colors.white,
+        color: isInCart ? inCartBg : AppColors.card,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isInCart ? const Color(0xFFF0D0DA) : const Color(0xFFF3E4E8),
+          color: isInCart ? inCartBorder : AppColors.border,
         ),
       ),
       child: Row(
         children: [
           Checkbox(
             value: isInCart,
-            activeColor: const Color(0xFF9E4263),
+            activeColor: AppColors.buttonBg,
+            checkColor: Colors.white,
+            side: BorderSide(color: AppColors.subtext, width: 1.5),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
             onChanged: (val) {
               FirebaseFirestore.instance.collection('zakupy').doc(doc.id).update({
                 'w_koszyku': val ?? false,
-              }); //hejka
+              });
             },
           ),
           Expanded(
@@ -879,32 +1091,40 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
-                    color: isInCart ? const Color(0xFF7B6369) : const Color(0xFF3A262B),
+                    color: isInCart ? AppColors.subtext : AppColors.text,
                   ),
                 ),
                 if (isInCart || notatka.isNotEmpty)
                   Text(
-                    isInCart ? 'Do zeskanowania do lodówki' : notatka,
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF8A7278)),
+                    isInCart
+                        ? AppSettings.t(
+                            'Do zeskanowania do lodówki',
+                            'Ready to scan to fridge',
+                          )
+                        : _displayNote(notatka),
+                    style: TextStyle(fontSize: 12, color: AppColors.subtext),
                   ),
               ],
             ),
           ),
           Text(
-            ilosc,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF5A4349)),
+            iloscDisplay,
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: bodyText),
           ),
           const SizedBox(width: 4),
           // IKONKA APARATU -> przejście do dodawania z wypełnionymi danymi
           IconButton(
-            icon: const Icon(Icons.camera_alt_outlined, size: 20, color: Color(0xFF9E4263)),
-            tooltip: 'Zeskanuj i dodaj do lodówki',
+            icon: Icon(Icons.camera_alt_outlined, size: 20, color: AppColors.primary),
+            tooltip: AppSettings.t(
+              'Zeskanuj i dodaj do lodówki',
+              'Scan and add to fridge',
+            ),
             onPressed: () {
               Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder: (context) => AddProductPage(
-                    title: 'Dodaj produkt',
+                    title: AppSettings.t('Dodaj produkt', 'Add product'),
                     initialName: nazwa,
                     initialAmount: ilosc,
                   ),
@@ -913,7 +1133,8 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
             },
           ),
           IconButton(
-            icon: const Icon(Icons.close, size: 18, color: Color(0xFFB59BA2)),
+            icon: Icon(Icons.close, size: 18, color: AppColors.subtext),
+            tooltip: AppSettings.t('Usuń', 'Delete'),
             onPressed: () {
               FirebaseFirestore.instance.collection('zakupy').doc(doc.id).delete();
             },

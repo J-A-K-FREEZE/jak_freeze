@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
+import '../helpers/app_settings.dart';
 import '../helpers/product_helpers.dart';
 import 'add_product_page.dart';
 import 'expiring_screen.dart';
@@ -8,6 +10,7 @@ import 'fridge_interior_screen.dart';
 import 'shopping_list_screen.dart';
 import 'recipes_screen.dart';
 import 'storage_tips_screen.dart';
+import 'profile_screen.dart';
 
 class FridgeScreen extends StatefulWidget {
   const FridgeScreen({super.key});
@@ -21,6 +24,30 @@ class _FridgeScreenState extends State<FridgeScreen> {
   late final Stream<QuerySnapshot> _fridgeStream =
       FirebaseFirestore.instance.collection('lodowka').snapshots();
 
+  String _translateCategory(String cat) {
+    switch (cat) {
+      case 'Nabiał':
+        return AppSettings.t('Nabiał', 'Dairy');
+      case 'Warzywa':
+        return AppSettings.t('Warzywa', 'Vegetables');
+      case 'Owoce':
+        return AppSettings.t('Owoce', 'Fruits');
+      case 'Mięso i ryby':
+        return AppSettings.t('Mięso i ryby', 'Meat & fish');
+      case 'Pieczywo':
+        return AppSettings.t('Pieczywo', 'Bakery');
+      case 'Napoje':
+        return AppSettings.t('Napoje', 'Drinks');
+      default:
+        return AppSettings.t('Inne', 'Other');
+    }
+  }
+
+  String _translateUnit(String unit) {
+    if (unit == 'szt.') return AppSettings.t('szt.', 'pcs');
+    return unit;
+  }
+
   String _shortExpirationLabel(Timestamp? timestamp) {
     if (timestamp == null) return '';
     final now = DateTime.now();
@@ -29,10 +56,10 @@ class _FridgeScreenState extends State<FridgeScreen> {
     final expDay = DateTime(expDate.year, expDate.month, expDate.day);
     final diff = expDay.difference(today).inDays;
 
-    if (diff < 0) return 'Po terminie';
-    if (diff == 0) return 'Dzisiaj';
-    if (diff == 1) return 'Jutro';
-    if (diff <= 6) return 'Za $diff dni';
+    if (diff < 0) return AppSettings.t('Po terminie', 'Expired');
+    if (diff == 0) return AppSettings.t('Dzisiaj', 'Today');
+    if (diff == 1) return AppSettings.t('Jutro', 'Tomorrow');
+    if (diff <= 6) return AppSettings.t('Za $diff dni', 'In $diff days');
     final day = expDate.day.toString().padLeft(2, '0');
     final month = expDate.month.toString().padLeft(2, '0');
     return '$day.$month';
@@ -49,8 +76,8 @@ class _FridgeScreenState extends State<FridgeScreen> {
 
   void _showProductDetails(BuildContext context, QueryDocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
-    final String nazwa = data['nazwa'] ?? 'Bez nazwy';
-    final String marka = data['marka'] ?? 'Brak';
+    final String nazwa = data['nazwa'] ?? AppSettings.t('Bez nazwy', 'Unnamed');
+    final String marka = data['marka'] ?? AppSettings.t('Brak', 'None');
     final String typ = data['typ'] ?? 'Inne';
     final int gramy = data['ilosc_gram'] ?? 0;
     final String jednostka = data['jednostka'] ?? 'g';
@@ -60,7 +87,7 @@ class _FridgeScreenState extends State<FridgeScreen> {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFFFDF8F6),
+      backgroundColor: AppColors.bg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -74,21 +101,21 @@ class _FridgeScreenState extends State<FridgeScreen> {
               const SizedBox(height: 8),
               Text(
                 nazwa,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF3A262B),
+                  color: AppColors.text,
                 ),
               ),
               const SizedBox(height: 6),
               Text(
-                '$typ • Marka: $marka${gramy > 0 ? ' • $gramy $jednostka' : ''}',
-                style: const TextStyle(fontSize: 14, color: Color(0xFF8A7278)),
+                '${_translateCategory(typ)} • ${AppSettings.t('Marka', 'Brand')}: $marka${gramy > 0 ? ' • $gramy ${_translateUnit(jednostka)}' : ''}',
+                style: TextStyle(fontSize: 14, color: AppColors.subtext),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 10),
               Text(
-                'Termin ważności: ${expInfo['text']}',
+                '${AppSettings.t('Termin ważności', 'Expiration date')}: ${expInfo['text']}',
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
@@ -109,9 +136,9 @@ class _FridgeScreenState extends State<FridgeScreen> {
                     ),
                   ),
                   icon: const Icon(Icons.delete_outline),
-                  label: const Text(
-                    'Usuń z lodówki',
-                    style: TextStyle(fontWeight: FontWeight.w600),
+                  label: Text(
+                    AppSettings.t('Usuń z lodówki', 'Remove from fridge'),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   onPressed: () async {
                     await FirebaseFirestore.instance
@@ -121,7 +148,11 @@ class _FridgeScreenState extends State<FridgeScreen> {
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Usunięto: $nazwa')),
+                        SnackBar(
+                          content: Text(
+                            '${AppSettings.t('Usunięto', 'Removed')}: $nazwa',
+                          ),
+                        ),
                       );
                     }
                   },
@@ -134,13 +165,13 @@ class _FridgeScreenState extends State<FridgeScreen> {
     );
   }
 
-void _showAlertsSheet(
+  void _showAlertsSheet(
     BuildContext context,
     List<QueryDocumentSnapshot> activeAlerts,
   ) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFFFDF8F6),
+      backgroundColor: AppColors.bg,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -163,7 +194,7 @@ void _showAlertsSheet(
                       width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE5CDD4),
+                        color: AppColors.border,
                         borderRadius: BorderRadius.circular(4),
                       ),
                     ),
@@ -171,26 +202,29 @@ void _showAlertsSheet(
                   const SizedBox(height: 16),
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.notifications_active_outlined,
-                        color: Color(0xFF9E4263),
+                        color: AppColors.primary,
                         size: 22,
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        'Alerty ważności (${visibleAlerts.length})',
-                        style: const TextStyle(
+                        '${AppSettings.t('Alerty ważności', 'Expiration alerts')} (${visibleAlerts.length})',
+                        style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF3A262B),
+                          color: AppColors.text,
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Kliknij ✓, aby oznaczyć alert jako przeczytany i ukryć go.',
-                    style: TextStyle(fontSize: 12.5, color: Color(0xFF8A7278)),
+                  Text(
+                    AppSettings.t(
+                      'Kliknij ✓, aby oznaczyć alert jako przeczytany i ukryć go.',
+                      'Tap ✓ to mark an alert as read and hide it.',
+                    ),
+                    style: TextStyle(fontSize: 12.5, color: AppColors.subtext),
                   ),
                   const SizedBox(height: 16),
 
@@ -199,29 +233,35 @@ void _showAlertsSheet(
                       width: double.infinity,
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.card,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFF2DCE2)),
+                        border: Border.all(color: AppColors.border),
                       ),
-                      child: const Column(
+                      child: Column(
                         children: [
-                          Text('🎉', style: TextStyle(fontSize: 32)),
-                          SizedBox(height: 8),
+                          const Text('🎉', style: TextStyle(fontSize: 32)),
+                          const SizedBox(height: 8),
                           Text(
-                            'Brak nowych alertów!',
+                            AppSettings.t(
+                              'Brak nowych alertów!',
+                              'No new alerts!',
+                            ),
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF3A262B),
+                              color: AppColors.text,
                             ),
                           ),
-                          SizedBox(height: 4),
+                          const SizedBox(height: 4),
                           Text(
-                            'Wszystkie powiadomienia zostały odczytane lub produkty są świeże.',
+                            AppSettings.t(
+                              'Wszystkie powiadomienia zostały odczytane lub produkty są świeże.',
+                              'All notifications have been read or your items are fresh.',
+                            ),
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 12,
-                              color: Color(0xFF8A7278),
+                              color: AppColors.subtext,
                             ),
                           ),
                         ],
@@ -237,7 +277,8 @@ void _showAlertsSheet(
                         itemBuilder: (_, index) {
                           final doc = visibleAlerts[index];
                           final data = doc.data() as Map<String, dynamic>;
-                          final nazwa = data['nazwa'] ?? 'Bez nazwy';
+                          final nazwa =
+                              data['nazwa'] ?? AppSettings.t('Bez nazwy', 'Unnamed');
                           final ikona =
                               data['ikona'] ?? getEmojiForProduct(null, nazwa);
                           final ts = data['data_waznosci'] as Timestamp?;
@@ -249,11 +290,9 @@ void _showAlertsSheet(
                               vertical: 10,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: AppColors.card,
                               borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: const Color(0xFFF2DCE2),
-                              ),
+                              border: Border.all(color: AppColors.border),
                             ),
                             child: Row(
                               children: [
@@ -271,10 +310,10 @@ void _showAlertsSheet(
                                         nazwa,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 14,
                                           fontWeight: FontWeight.bold,
-                                          color: Color(0xFF3A262B),
+                                          color: AppColors.text,
                                         ),
                                       ),
                                       const SizedBox(height: 2),
@@ -290,16 +329,19 @@ void _showAlertsSheet(
                                   ),
                                 ),
                                 IconButton(
-                                  tooltip: 'Oznacz jako przeczytane',
+                                  tooltip: AppSettings.t(
+                                    'Oznacz jako przeczytane',
+                                    'Mark as read',
+                                  ),
                                   onPressed: () {
                                     setState(() {
                                       _dismissedAlertIds.add(doc.id);
                                     });
                                     setModalState(() {});
                                   },
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.check_circle_outline,
-                                    color: Color(0xFF9E4263),
+                                    color: AppColors.primary,
                                     size: 22,
                                   ),
                                 ),
@@ -316,7 +358,7 @@ void _showAlertsSheet(
                     height: 46,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF9E4263),
+                        backgroundColor: AppColors.buttonBg,
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
@@ -332,9 +374,12 @@ void _showAlertsSheet(
                           ),
                         );
                       },
-                      child: const Text(
-                        'Zobacz wszystkie terminy',
-                        style: TextStyle(
+                      child: Text(
+                        AppSettings.t(
+                          'Zobacz wszystkie terminy',
+                          'See all expiration dates',
+                        ),
+                        style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                         ),
@@ -349,13 +394,23 @@ void _showAlertsSheet(
       },
     );
   }
-  
+
   @override
   Widget build(BuildContext context) {
+    final bool isDark = AppSettings.isDark;
+    final Color fridgeInteriorBg =
+        isDark ? const Color(0xFF22191C) : const Color(0xFFFDF3F5);
+    final Color fridgeDoorBg =
+        isDark ? const Color(0xFF2B1E23) : const Color(0xFFF9E1E8);
+    final Color fridgeFrameBorder =
+        isDark ? const Color(0xFF5A3744) : const Color(0xFFEDAAC0);
+    final Color ecoBoxBg =
+        isDark ? const Color(0xFF2F2327) : const Color(0xFFF5E6E4);
+
     return Scaffold(
-      backgroundColor: const Color(0xFFFDF8F6),
+      backgroundColor: AppColors.bg,
       body: SafeArea(
-       child: StreamBuilder<QuerySnapshot>(
+        child: StreamBuilder<QuerySnapshot>(
           stream: _fridgeStream,
           builder: (context, snapshot) {
             if (!snapshot.hasData &&
@@ -363,8 +418,14 @@ void _showAlertsSheet(
               return const Center(child: CircularProgressIndicator());
             }
             if (snapshot.hasError) {
-              return const Center(
-                child: Text('Błąd pobierania danych z bazy.'),
+              return Center(
+                child: Text(
+                  AppSettings.t(
+                    'Błąd pobierania danych z bazy.',
+                    'Error loading data.',
+                  ),
+                  style: TextStyle(color: AppColors.text),
+                ),
               );
             }
 
@@ -436,20 +497,20 @@ void _showAlertsSheet(
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Row(
+                          Row(
                             children: [
                               Icon(
                                 Icons.eco_outlined,
-                                color: Color(0xFF9E4263),
+                                color: AppColors.primary,
                                 size: 20,
                               ),
-                              SizedBox(width: 6),
+                              const SizedBox(width: 6),
                               Text(
                                 'J.A.K. Freeze',
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF9E4263),
+                                  color: AppColors.primary,
                                 ),
                               ),
                             ],
@@ -469,18 +530,18 @@ void _showAlertsSheet(
                                       height: 34,
                                       decoration: BoxDecoration(
                                         color: unseenCount > 0
-                                            ? const Color(0xFFFCEFF3)
-                                            : Colors.white,
+                                            ? AppColors.softCard
+                                            : AppColors.card,
                                         shape: BoxShape.circle,
                                         border: Border.all(
-                                          color: const Color(0xFFF2DCE2),
+                                          color: AppColors.border,
                                         ),
                                       ),
                                       child: Icon(
                                         unseenCount > 0
                                             ? Icons.notifications_active_outlined
                                             : Icons.notifications_none_outlined,
-                                        color: const Color(0xFF9E4263),
+                                        color: AppColors.primary,
                                         size: 19,
                                       ),
                                     ),
@@ -514,15 +575,34 @@ void _showAlertsSheet(
                                 ),
                               ),
                               const SizedBox(width: 10),
-                              const CircleAvatar(
-                                radius: 16,
-                                backgroundColor: Color(0xFFF3D4DE),
-                                child: Text(
-                                  'A',
-                                  style: TextStyle(
-                                    color: Color(0xFF9E4263),
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
+                              // --- AWATAR -> MÓJ PROFIL ---
+                              InkWell(
+                                onTap: () async {
+                                  await Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          const ProfileScreen(),
+                                    ),
+                                  );
+                                  if (mounted) setState(() {});
+                                },
+                                borderRadius: BorderRadius.circular(20),
+                                child: CircleAvatar(
+                                  radius: 16,
+                                  backgroundColor: AppColors.avatarBg,
+                                  child: Text(
+                                    (FirebaseAuth.instance.currentUser?.displayName?.isNotEmpty == true
+                                            ? FirebaseAuth.instance.currentUser!.displayName![0]
+                                            : (FirebaseAuth.instance.currentUser?.email?.isNotEmpty == true
+                                                ? FirebaseAuth.instance.currentUser!.email![0]
+                                                : 'A'))
+                                        .toUpperCase(),
+                                    style: TextStyle(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -535,34 +615,40 @@ void _showAlertsSheet(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          const Column(
+                          Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Moja lodówka',
+                                AppSettings.t('Moja lodówka', 'My fridge'),
                                 style: TextStyle(
                                   fontSize: 28,
                                   fontWeight: FontWeight.bold,
-                                  color: Color(0xFF3A262B),
+                                  color: AppColors.text,
                                   height: 1.1,
                                 ),
                               ),
-                              SizedBox(height: 4),
+                              const SizedBox(height: 4),
                               Text(
-                                'Dobre rzeczy masz pod ręką.',
+                                AppSettings.t(
+                                  'Dobre rzeczy masz pod ręką.',
+                                  'Good things at your fingertips.',
+                                ),
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: Color(0xFF8A7278),
+                                  color: AppColors.subtext,
                                 ),
                               ),
                             ],
                           ),
                           Text(
-                            '${allDocs.length} produktów',
-                            style: const TextStyle(
+                            AppSettings.t(
+                              '${allDocs.length} produktów',
+                              '${allDocs.length} items',
+                            ),
+                            style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF8A7278),
+                              color: AppColors.subtext,
                             ),
                           ),
                         ],
@@ -587,10 +673,10 @@ void _showAlertsSheet(
                           child: Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFDF3F5),
+                              color: fridgeInteriorBg,
                               borderRadius: BorderRadius.circular(28),
                               border: Border.all(
-                                color: const Color(0xFFEDAAC0),
+                                color: fridgeFrameBorder,
                                 width: 6,
                               ),
                             ),
@@ -602,12 +688,15 @@ void _showAlertsSheet(
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    const Text(
-                                      'Świeżo i na miejscu',
+                                    Text(
+                                      AppSettings.t(
+                                        'Świeżo i na miejscu',
+                                        'Fresh & in place',
+                                      ),
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w600,
-                                        color: Color(0xFF9E4263),
+                                        color: AppColors.primary,
                                       ),
                                     ),
                                     Container(
@@ -616,7 +705,7 @@ void _showAlertsSheet(
                                         vertical: 3,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: Colors.white,
+                                        color: AppColors.card,
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: const Text(
@@ -642,7 +731,7 @@ void _showAlertsSheet(
                                         ...categories.map(
                                           (cat) => _buildShelf(
                                             context,
-                                            cat.toUpperCase(),
+                                            _translateCategory(cat).toUpperCase(),
                                             docsForCategory(cat),
                                           ),
                                         ),
@@ -651,44 +740,48 @@ void _showAlertsSheet(
                                           width: double.infinity,
                                           padding: const EdgeInsets.all(10),
                                           decoration: BoxDecoration(
-                                            color: const Color(0xFFF5E6E4),
+                                            color: ecoBoxBg,
                                             borderRadius: BorderRadius.circular(
                                               14,
                                             ),
                                           ),
-                                          child: const Column(
+                                          child: Column(
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
                                             children: [
                                               Row(
                                                 children: [
-                                                  Icon(
+                                                  const Icon(
                                                     Icons.eco_outlined,
                                                     size: 14,
                                                     color: Color(0xFF3E6B48),
                                                   ),
-                                                  SizedBox(width: 4),
+                                                  const SizedBox(width: 4),
                                                   Expanded(
                                                     child: Text(
-                                                      'Mniej marnowania',
+                                                      AppSettings.t(
+                                                        'Mniej marnowania',
+                                                        'Less waste',
+                                                      ),
                                                       style: TextStyle(
                                                         fontSize: 11,
                                                         fontWeight:
                                                             FontWeight.bold,
-                                                        color: Color(
-                                                          0xFF3A262B,
-                                                        ),
+                                                        color: AppColors.text,
                                                       ),
                                                     ),
                                                   ),
                                                 ],
                                               ),
-                                              SizedBox(height: 4),
+                                              const SizedBox(height: 4),
                                               Text(
-                                                'Najpierw sięgnij po produkty z krótkim terminem.',
+                                                AppSettings.t(
+                                                  'Najpierw sięgnij po produkty z krótkim terminem.',
+                                                  'Reach for items expiring soonest first.',
+                                                ),
                                                 style: TextStyle(
                                                   fontSize: 10,
-                                                  color: Color(0xFF7B6369),
+                                                  color: AppColors.subtext,
                                                 ),
                                               ),
                                             ],
@@ -711,8 +804,8 @@ void _showAlertsSheet(
                                       ),
                                     );
                                   },
-                                  child: const Padding(
-                                    padding: EdgeInsets.symmetric(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
                                       vertical: 4,
                                       horizontal: 2,
                                     ),
@@ -721,17 +814,20 @@ void _showAlertsSheet(
                                           MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
-                                          'Zobacz wszystko',
+                                          AppSettings.t(
+                                            'Zobacz wszystko',
+                                            'See all',
+                                          ),
                                           style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.bold,
-                                            color: Color(0xFF9E4263),
+                                            color: AppColors.primary,
                                           ),
                                         ),
                                         Icon(
                                           Icons.arrow_forward,
                                           size: 14,
-                                          color: Color(0xFF9E4263),
+                                          color: AppColors.primary,
                                         ),
                                       ],
                                     ),
@@ -750,10 +846,10 @@ void _showAlertsSheet(
                           child: Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF9E1E8),
+                              color: fridgeDoorBg,
                               borderRadius: BorderRadius.circular(24),
                               border: Border.all(
-                                color: const Color(0xFFEDAAC0),
+                                color: fridgeFrameBorder,
                                 width: 5,
                               ),
                             ),
@@ -761,13 +857,13 @@ void _showAlertsSheet(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'POD RĘKĄ',
+                                  Text(
+                                    AppSettings.t('POD RĘKĄ', 'AT HAND'),
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: 0.6,
-                                      color: Color(0xFF9E4263),
+                                      color: AppColors.primary,
                                     ),
                                   ),
                                   const SizedBox(height: 12),
@@ -783,8 +879,8 @@ void _showAlertsSheet(
                                         ),
                                       );
                                     },
-                                    child: const Padding(
-                                      padding: EdgeInsets.symmetric(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
                                         vertical: 6,
                                       ),
                                       child: Column(
@@ -797,31 +893,37 @@ void _showAlertsSheet(
                                             children: [
                                               Icon(
                                                 Icons.restaurant_menu,
-                                                color: Color(0xFF9E4263),
+                                                color: AppColors.primary,
                                                 size: 22,
                                               ),
                                               Icon(
                                                 Icons.chevron_right,
-                                                color: Color(0xFF9E4263),
+                                                color: AppColors.primary,
                                                 size: 18,
                                               ),
                                             ],
                                           ),
-                                          SizedBox(height: 8),
+                                          const SizedBox(height: 8),
                                           Text(
-                                            'Przepisy',
+                                            AppSettings.t(
+                                              'Przepisy',
+                                              'Recipes',
+                                            ),
                                             style: TextStyle(
                                               fontSize: 14,
                                               fontWeight: FontWeight.bold,
-                                              color: Color(0xFF3A262B),
+                                              color: AppColors.text,
                                             ),
                                           ),
-                                          SizedBox(height: 2),
+                                          const SizedBox(height: 2),
                                           Text(
-                                            'Z tego, co masz\nw lodówce',
+                                            AppSettings.t(
+                                              'Z tego, co masz\nw lodówce',
+                                              'From what you have\nin your fridge',
+                                            ),
                                             style: TextStyle(
                                               fontSize: 11,
-                                              color: Color(0xFF8A7278),
+                                              color: AppColors.subtext,
                                             ),
                                           ),
                                         ],
@@ -842,8 +944,8 @@ void _showAlertsSheet(
                                         ),
                                       );
                                     },
-                                    child: const Padding(
-                                      padding: EdgeInsets.symmetric(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
                                         vertical: 6,
                                       ),
                                       child: Column(
@@ -856,31 +958,37 @@ void _showAlertsSheet(
                                             children: [
                                               Icon(
                                                 Icons.shopping_basket_outlined,
-                                                color: Color(0xFF9E4263),
+                                                color: AppColors.primary,
                                                 size: 22,
                                               ),
                                               Icon(
                                                 Icons.chevron_right,
-                                                color: Color(0xFF9E4263),
+                                                color: AppColors.primary,
                                                 size: 18,
                                               ),
                                             ],
                                           ),
-                                          SizedBox(height: 8),
+                                          const SizedBox(height: 8),
                                           Text(
-                                            'Lista zakupów',
+                                            AppSettings.t(
+                                              'Lista zakupów',
+                                              'Shopping list',
+                                            ),
                                             style: TextStyle(
                                               fontSize: 14,
                                               fontWeight: FontWeight.bold,
-                                              color: Color(0xFF3A262B),
+                                              color: AppColors.text,
                                             ),
                                           ),
-                                          SizedBox(height: 2),
+                                          const SizedBox(height: 2),
                                           Text(
-                                            'Odhaczaj w sklepie',
+                                            AppSettings.t(
+                                              'Odhaczaj w sklepie',
+                                              'Check off in store',
+                                            ),
                                             style: TextStyle(
                                               fontSize: 11,
-                                              color: Color(0xFF8A7278),
+                                              color: AppColors.subtext,
                                             ),
                                           ),
                                         ],
@@ -893,9 +1001,9 @@ void _showAlertsSheet(
                                     mainAxisAlignment:
                                         MainAxisAlignment.spaceBetween,
                                     children: [
-                                      const Icon(
+                                      Icon(
                                         Icons.schedule,
-                                        color: Color(0xFF9E4263),
+                                        color: AppColors.primary,
                                         size: 22,
                                       ),
                                       Container(
@@ -903,8 +1011,8 @@ void _showAlertsSheet(
                                           horizontal: 8,
                                           vertical: 3,
                                         ),
-                                        decoration: const BoxDecoration(
-                                          color: Color(0xFF9E4263),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.buttonBg,
                                           shape: BoxShape.circle,
                                         ),
                                         child: Text(
@@ -919,23 +1027,29 @@ void _showAlertsSheet(
                                     ],
                                   ),
                                   const SizedBox(height: 8),
-                                  const Text(
-                                    'Kończy się\nważność',
+                                  Text(
+                                    AppSettings.t(
+                                      'Kończy się\nważność',
+                                      'Expiring\nsoon',
+                                    ),
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.bold,
-                                      color: Color(0xFF3A262B),
+                                      color: AppColors.text,
                                       height: 1.15,
                                     ),
                                   ),
                                   const SizedBox(height: 10),
 
                                   if (top3Expiring.isEmpty)
-                                    const Text(
-                                      'Brak produktów z datą',
+                                    Text(
+                                      AppSettings.t(
+                                        'Brak produktów z datą',
+                                        'No dated items',
+                                      ),
                                       style: TextStyle(
                                         fontSize: 11,
-                                        color: Color(0xFF8A7278),
+                                        color: AppColors.subtext,
                                       ),
                                     )
                                   else
@@ -958,10 +1072,10 @@ void _showAlertsSheet(
                                                 nazwa,
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontSize: 11,
                                                   fontWeight: FontWeight.w500,
-                                                  color: Color(0xFF3A262B),
+                                                  color: AppColors.text,
                                                 ),
                                               ),
                                             ),
@@ -990,8 +1104,8 @@ void _showAlertsSheet(
                                         ),
                                       );
                                     },
-                                    child: const Padding(
-                                      padding: EdgeInsets.symmetric(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
                                         vertical: 4,
                                       ),
                                       child: Row(
@@ -999,17 +1113,20 @@ void _showAlertsSheet(
                                             MainAxisAlignment.spaceBetween,
                                         children: [
                                           Text(
-                                            'Zobacz wszystkie',
+                                            AppSettings.t(
+                                              'Zobacz wszystkie',
+                                              'See all',
+                                            ),
                                             style: TextStyle(
                                               fontSize: 11,
                                               fontWeight: FontWeight.bold,
-                                              color: Color(0xFF9E4263),
+                                              color: AppColors.primary,
                                             ),
                                           ),
                                           Icon(
                                             Icons.arrow_forward,
                                             size: 13,
-                                            color: Color(0xFF9E4263),
+                                            color: AppColors.primary,
                                           ),
                                         ],
                                       ),
@@ -1031,8 +1148,8 @@ void _showAlertsSheet(
                                         ),
                                       );
                                     },
-                                    child: const Padding(
-                                      padding: EdgeInsets.symmetric(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
                                         vertical: 6,
                                       ),
                                       child: Column(
@@ -1045,31 +1162,34 @@ void _showAlertsSheet(
                                             children: [
                                               Icon(
                                                 Icons.lightbulb_outline,
-                                                color: Color(0xFF9E4263),
+                                                color: AppColors.primary,
                                                 size: 22,
                                               ),
                                               Icon(
                                                 Icons.chevron_right,
-                                                color: Color(0xFF9E4263),
+                                                color: AppColors.primary,
                                                 size: 18,
                                               ),
                                             ],
                                           ),
-                                          SizedBox(height: 8),
+                                          const SizedBox(height: 8),
                                           Text(
-                                            'Porady',
+                                            AppSettings.t('Porady', 'Tips'),
                                             style: TextStyle(
                                               fontSize: 14,
                                               fontWeight: FontWeight.bold,
-                                              color: Color(0xFF3A262B),
+                                              color: AppColors.text,
                                             ),
                                           ),
-                                          SizedBox(height: 2),
+                                          const SizedBox(height: 2),
                                           Text(
-                                            'Co do lodówki,\na co poza nią',
+                                            AppSettings.t(
+                                              'Co do lodówki,\na co poza nią',
+                                              'What goes in the fridge,\nand what stays out',
+                                            ),
                                             style: TextStyle(
                                               fontSize: 11,
-                                              color: Color(0xFF8A7278),
+                                              color: AppColors.subtext,
                                             ),
                                           ),
                                         ],
@@ -1092,11 +1212,14 @@ void _showAlertsSheet(
                   padding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
                   child: Column(
                     children: [
-                      const Text(
-                        'Dotknij produktu, aby zobaczyć szczegóły',
+                      Text(
+                        AppSettings.t(
+                          'Dotknij produktu, aby zobaczyć szczegóły',
+                          'Tap a product to see details',
+                        ),
                         style: TextStyle(
                           fontSize: 11,
-                          color: Color(0xFF8A7278),
+                          color: AppColors.subtext,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -1105,7 +1228,7 @@ void _showAlertsSheet(
                         height: 48,
                         child: ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF9E4263),
+                            backgroundColor: AppColors.buttonBg,
                             foregroundColor: Colors.white,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
@@ -1116,16 +1239,19 @@ void _showAlertsSheet(
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => const AddProductPage(
-                                  title: 'Dodaj produkt',
+                                builder: (context) => AddProductPage(
+                                  title: AppSettings.t(
+                                    'Dodaj produkt',
+                                    'Add product',
+                                  ),
                                 ),
                               ),
                             );
                           },
                           icon: const Icon(Icons.add, size: 20),
-                          label: const Text(
-                            'Dodaj produkt',
-                            style: TextStyle(
+                          label: Text(
+                            AppSettings.t('Dodaj produkt', 'Add product'),
+                            style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
                             ),
@@ -1133,11 +1259,14 @@ void _showAlertsSheet(
                         ),
                       ),
                       const SizedBox(height: 6),
-                      const Text(
-                        'Zeskanuj kod lub wpisz nazwę produktu',
+                      Text(
+                        AppSettings.t(
+                          'Zeskanuj kod lub wpisz nazwę produktu',
+                          'Scan a barcode or enter product name',
+                        ),
                         style: TextStyle(
                           fontSize: 11,
-                          color: Color(0xFF9E7F87),
+                          color: AppColors.subtext,
                         ),
                       ),
                     ],
@@ -1156,6 +1285,7 @@ void _showAlertsSheet(
     String title,
     List<QueryDocumentSnapshot> docs,
   ) {
+    final bool isDark = AppSettings.isDark;
     final List<Widget> rows = [];
     for (int i = 0; i < docs.length; i += 2) {
       rows.add(
@@ -1183,11 +1313,11 @@ void _showAlertsSheet(
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.6,
-              color: Color(0xFF9E7F87),
+              color: AppColors.subtext,
             ),
           ),
           const SizedBox(height: 6),
@@ -1196,13 +1326,13 @@ void _showAlertsSheet(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 14),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.6),
+                color: AppColors.card.withOpacity(0.6),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Center(
+              child: Center(
                 child: Text(
-                  'Pusta półka',
-                  style: TextStyle(fontSize: 11, color: Color(0xFFB59BA2)),
+                  AppSettings.t('Pusta półka', 'Empty shelf'),
+                  style: TextStyle(fontSize: 11, color: AppColors.subtext),
                 ),
               ),
             )
@@ -1212,7 +1342,7 @@ void _showAlertsSheet(
           Container(
             height: 5,
             decoration: BoxDecoration(
-              color: const Color(0xFFE5B5C5),
+              color: isDark ? const Color(0xFF5A3744) : const Color(0xFFE5B5C5),
               borderRadius: BorderRadius.circular(4),
             ),
           ),
@@ -1223,7 +1353,7 @@ void _showAlertsSheet(
 
   Widget _buildProductCard(BuildContext context, QueryDocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
-    final String nazwa = data['nazwa'] ?? 'Bez nazwy';
+    final String nazwa = data['nazwa'] ?? AppSettings.t('Bez nazwy', 'Unnamed');
     final String ikona = data['ikona'] ?? getEmojiForProduct(null, nazwa);
     final int gramy = data['ilosc_gram'] ?? 0;
     final String jednostka = data['jednostka'] ?? 'g';
@@ -1232,7 +1362,7 @@ void _showAlertsSheet(
     final urgent = _isExpiringSoon(ts);
 
     String subtitle = '';
-    if (gramy > 0) subtitle += '$gramy $jednostka';
+    if (gramy > 0) subtitle += '$gramy ${_translateUnit(jednostka)}';
     if (shortDate.isNotEmpty) {
       subtitle += subtitle.isEmpty ? shortDate : ' · $shortDate';
     }
@@ -1243,10 +1373,10 @@ void _showAlertsSheet(
         height: 92,
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.card,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: urgent ? const Color(0xFFE6B89C) : const Color(0xFFF3E4E8),
+            color: urgent ? const Color(0xFFE6B89C) : AppColors.border,
             width: 1,
           ),
         ),
@@ -1260,10 +1390,10 @@ void _showAlertsSheet(
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF3A262B),
+                color: AppColors.text,
               ),
             ),
             if (subtitle.isNotEmpty) ...[
@@ -1278,7 +1408,7 @@ void _showAlertsSheet(
                   fontWeight: urgent ? FontWeight.w600 : FontWeight.normal,
                   color: urgent
                       ? const Color(0xFFB85D3B)
-                      : const Color(0xFF8A7278),
+                      : AppColors.subtext,
                 ),
               ),
             ],
@@ -1292,7 +1422,9 @@ void _showAlertsSheet(
     return Container(
       height: 4,
       decoration: BoxDecoration(
-        color: const Color(0xFFDF9EB4),
+        color: AppSettings.isDark
+            ? const Color(0xFF6B4251)
+            : const Color(0xFFDF9EB4),
         borderRadius: BorderRadius.circular(4),
       ),
     );
